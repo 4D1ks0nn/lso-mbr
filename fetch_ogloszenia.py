@@ -5,7 +5,7 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
 FEED = "https://mbrozancowa.pl/category/ogloszenia-parafialne/feed/"
-OUT = "data/ogloszenia.json"
+OUT = "ogloszenia.json"
 LIMIT = 12
 # Pomijamy wzmianki o zmarłych parafianach (imię, wiek, ulica). Usuń tę linię, jeśli parafia woli je pokazywać.
 SKIP = re.compile(r"^(?:w tym tygodniu\s+)?zmar[łl]", re.I)
@@ -40,7 +40,6 @@ def main():
                       "url": it.findtext("link") or "", "items": p.out})
     posts = [p for p in posts if p["items"]][:LIMIT]
     if not posts: sys.exit("Brak ogłoszeń w kanale. Nic nie zapisuję.")
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w", encoding="utf-8").write(json.dumps(posts, ensure_ascii=False, indent=1) + "\n")
     print("Zapisano", len(posts), "wpisów")
 
