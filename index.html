@@ -349,7 +349,7 @@ document.getElementById('snd').onclick=function(){SND=!SND;try{localStorage.setI
 </script>
 <script>
 /* MUZYKA W TLE: ZMU = [tytuł, plik w magazynie strony] */
-const ZMU=[['Witaj, Pokarmie','music/t1.mp4'],['Chrystus wodzem','music/t2.mp4'],['Bogurodzica','music/t3.mp4'],['Ludu mój, ludu','music/t4.mp4'],['Pange lingua (chorał)','music/t5.mp4'],['Ciebie, Boga, wysławiamy','music/t6.mp4'],['Jezu Chryste, Panie miły','music/t7.mp4'],['Króluj nam, Chryste','music/t8.mp4']];
+const ZMU=[['Witaj, Pokarmie','t1.mp4'],['Chrystus wodzem','t2.mp4'],['Bogurodzica','t3.mp4'],['Ludu mój, ludu','t4.mp4'],['Pange lingua (chorał)','t5.mp4'],['Ciebie, Boga, wysławiamy','t6.mp4'],['Jezu Chryste, Panie miły','t7.mp4'],['Króluj nam, Chryste','t8.mp4']];
 let zi=0,zv=.35,zg=null,zo=false;
 try{const p=JSON.parse(localStorage.getItem('mn_mus')||'null');if(p){if(typeof p.v==='number')zv=Math.min(1,Math.max(0,p.v));if(Number.isInteger(p.t)&&p.t>=0&&p.t<ZMU.length)zi=p.t}}catch(e){}
 const zau=new Audio();zau.preload='none';
@@ -684,9 +684,9 @@ nav.firstChild.onclick=()=>{tab='d';draw()};
 if(tab==='d'){document.getElementById('app').insertAdjacentHTML('beforeend',dziHtml());dziWire()}}}
 </script>
 <script>
-/* OGŁOSZENIA PARAFIALNE: wczytuje data/ogloszenia.json (plik odświeża harmonogram GitHub Actions) */
+/* OGŁOSZENIA PARAFIALNE: wczytuje ogloszenia.json (plik odświeża harmonogram GitHub Actions) */
 let AG=null,agBusy=false;BG.a=BG.s2;HT.a=['Ogłoszenia parafialne','Co nowego w parafii'];
-function agLoad(){fetch('data/ogloszenia.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{AG=d}).catch(()=>{AG=false}).then(()=>draw())}
+function agLoad(){fetch('ogloszenia.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{AG=d}).catch(()=>{AG=false}).then(()=>draw())}
 function agHtml(){if(AG===null){if(!agBusy){agBusy=true;agLoad()}return '<p class="note">Wczytuję ogłoszenia…</p>'}
 if(!AG||!AG.length)return '<p class="note">Ogłoszenia pojawią się po pierwszym pobraniu ze strony parafii.</p>';
 return AG.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div><ol style="margin:8px 0;padding-left:22px;text-align:left">${p.items.map(t=>`<li style="margin:6px 0">${esc(t)}</li>`).join('')}</ol><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
