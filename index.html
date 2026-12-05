@@ -382,10 +382,10 @@ d.querySelectorAll('[data-r]').forEach(b=>{if(b.dataset.r===r)b.classList.add('o
 n.oninput=ok;ok();d.addEventListener('click',()=>{if(!zau.src)zPlay(zi)},{once:true});
 g.onclick=()=>{PROF={n:n.value.trim().slice(0,30),r};try{localStorage.setItem('mn_user',JSON.stringify(PROF))}catch(e){}d.remove();draw()}}
 function homeHtml(){document.documentElement.style.setProperty('--pg','url('+STB+')');
-document.getElementById('app').innerHTML='<div class="card" style="min-height:0;text-align:center"><div class="a" style="font-size:24px">Cześć, '+esc(PROF.n)+'!</div><div class="q" style="font-size:15px;margin-top:8px">Twój stopień: '+PROF.r+'.<br>Moduł nauki jest dla aspirantów i ministrantów. Dla Ciebie przygotowujemy zakładki „Dziś", ogłoszenia LSO i ogłoszenia parafialne.</div></div><div class="row"><button class="btn" id="chg" style="text-align:center">Zmień imię lub stopień</button></div>';
+document.getElementById('app').innerHTML='<div class="card" style="min-height:0;text-align:center"><div class="a" style="font-size:24px">Cześć, '+esc(PROF.n)+'!</div><div class="q" style="font-size:15px;margin-top:8px">Twój stopień: '+PROF.r+'.<br>Moduł nauki jest dla aspirantów i ministrantów. Dla Ciebie przygotowujemy zakładki „Dziś", ogłoszenia LSO i ogłoszenia parafialne.</div></div><div class="row"><button class="btn" id="chg" style="text-align:center">Wyloguj się</button></div>';
 document.getElementById('chg').onclick=showStart}
 {const _d3=draw;draw=function(){if(PROF&&(PROF.r==='Lektor'||PROF.r==='Ceremoniarz')&&!admin){homeHtml();return}_d3();
-const h=document.querySelector('.hd .rk');if(h&&PROF){h.insertAdjacentHTML('beforebegin','<div class="rk" id="who" style="cursor:pointer">👤 '+esc(PROF.n)+' · '+PROF.r+' (zmień)</div>');document.getElementById('who').onclick=showStart}}}
+const h=document.querySelector('.hd .rk');if(h&&PROF){h.insertAdjacentHTML('beforebegin','<div class="rk" id="who" style="cursor:pointer">👤 '+esc(PROF.n)+' · '+PROF.r+' (wyloguj)</div>');document.getElementById('who').onclick=showStart}}}
 showStart();
 </script>
 <script>
@@ -676,7 +676,7 @@ return `<div class="row" style="margin:0 0 10px"><button class="btn" id="dp" sty
 +`<p class="note" style="font-size:12px">Kalendarz dla Archidiecezji Gdańskiej (dane z GCatholic.org). W razie wątpliwości obowiązuje kalendarz diecezjalny. Czytania otworzą się na zewnętrznej stronie.</p>`}
 function dziWire(){const b=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=()=>{f();draw()}};b('dp',()=>dOff--);b('dn',()=>dOff++);b('dt',()=>{dOff=0})}
 function homeHtml(){document.documentElement.style.setProperty('--pg','url('+BG.d+')');
-document.getElementById('app').innerHTML='<div class="hd"><div><h1>Dziś w LSO</h1><div class="rk">👤 '+esc(PROF.n)+' · '+PROF.r+'</div></div></div>'+dziHtml()+'<div class="row"><button class="btn" id="chg" style="text-align:center">Zmień imię lub stopień</button></div>';
+document.getElementById('app').innerHTML='<div class="hd"><div><h1>Dziś w LSO</h1><div class="rk">👤 '+esc(PROF.n)+' · '+PROF.r+'</div></div></div>'+dziHtml()+'<div class="row"><button class="btn" id="chg" style="text-align:center">Wyloguj się</button></div>';
 dziWire();document.getElementById('chg').onclick=showStart}
 {const _d4=draw;draw=function(){_d4();const nav=document.querySelector('nav');if(!nav)return;
 nav.insertAdjacentHTML('afterbegin','<button class="'+(tab==='d'?'on':'')+'" data-t="d">📅<br>Dziś</button>');
@@ -695,5 +695,60 @@ nav.firstElementChild.insertAdjacentHTML('afterend','<button class="'+(tab==='a'
 nav.children[1].onclick=()=>{tab='a';draw()};
 if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',agHtml())}}
 {const _hh=homeHtml;homeHtml=function(){_hh();const c=document.getElementById('chg');if(c)c.parentElement.insertAdjacentHTML('beforebegin','<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
+</script>
+<script>
+/* KONTA: logowanie, rejestracja, zatwierdzanie (Supabase przez zwykłe zapytania fetch, bez bibliotek) */
+const SBU='https://njmwkktkctmfeyhqzbky.supabase.co',SBK='sb_publishable_eEVutoHOsDMbupInh8OUYA_qdQBK3C7',AC_MAIL='@lso-mbr.pl';
+let SES=null,ME=null,ADM=null,admBusy=false,acT=null;BG.z=BG.l;HT.z=['Zarządzanie','Członkowie i zatwierdzanie'];
+const acTr=m=>/Invalid login/i.test(m)?'Zły login lub PIN.':/already|exists/i.test(m)?'Ten login jest już zajęty.':m;
+async function sba(p,b){const r=await fetch(SBU+'/auth/v1/'+p,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.error_description||d.message||('Błąd '+r.status));return d}
+function acSetSes(d){SES={access_token:d.access_token,refresh_token:d.refresh_token,expires_at:d.expires_at||Math.floor(Date.now()/1000)+(d.expires_in||3600),uid:(d.user||{}).id||(SES&&SES.uid)};try{localStorage.setItem('mn_ses',JSON.stringify(SES))}catch(e){}}
+async function acRefresh(){if(SES&&SES.expires_at-60<Date.now()/1000)acSetSes(await sba('token?grant_type=refresh_token',{refresh_token:SES.refresh_token}))}
+async function sbr(m,p,b,h){await acRefresh();const r=await fetch(SBU+'/rest/v1/'+p,{method:m,headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json',...(h||{})},body:b?JSON.stringify(b):undefined});
+if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){}throw new Error(t||('Błąd '+r.status))}const t=await r.text();return t?JSON.parse(t):null}
+async function acLoadMe(){const r=await sbr('GET','profiles?id=eq.'+SES.uid+'&select=*');if(!r||!r[0])throw new Error('Brak profilu');ME=r[0];PROF={n:ME.name,r:ME.is_admin?'Ceremoniarz (admin)':ME.rank[0].toUpperCase()+ME.rank.slice(1)}}
+function acOv(inner){const o=document.getElementById('st');if(o)o.remove();const d=document.createElement('div');d.id='st';d.innerHTML='<img src="'+STL+'" alt=""><h2>Witaj w naszej służbie!</h2><p>Nauka i informacje dla LSO</p><div class="stc">'+inner+'</div>';document.body.appendChild(d);d.addEventListener('click',()=>{if(!zau.src)zPlay(zi)},{once:true});return d}
+const acLk='background:none;border:0;color:#f6de8d;margin-top:12px;width:100%;font:inherit;text-decoration:underline;cursor:pointer',acEr='<div id="aerr" style="color:#ef7a6c;font-size:14px;min-height:20px;margin:-6px 0 8px"></div>';
+function acAuth(reg){const d=acOv((reg?'<label>Twoje imię</label><input id="anm" maxlength="30" autocomplete="off">':'')+'<label>Login (3-20 znaków: małe litery, cyfry)</label><input id="alg" maxlength="20" autocapitalize="none" autocomplete="username"><label>PIN (6 cyfr)</label><input id="apw" type="password" inputmode="numeric" maxlength="6" autocomplete="'+(reg?'new-password':'current-password')+'">'+(reg?'<label>Twój stopień</label><div class="str">'+RK.map(x=>'<button data-r="'+x+'">'+x+'</button>').join('')+'</div>':'')+acEr+'<button id="stg">'+(reg?'Załóż konto':'Zaloguj się')+'</button><button id="asw" style="'+acLk+'">'+(reg?'Mam już konto: zaloguj się':'Nie masz konta? Załóż je')+'</button>');
+let r='';const er=m=>{d.querySelector('#aerr').textContent=m},g=d.querySelector('#stg');
+d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{r=b.dataset.r;d.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))});
+d.querySelector('#asw').onclick=()=>acAuth(!reg);
+g.onclick=async()=>{const lg=d.querySelector('#alg').value.trim().toLowerCase(),pw=d.querySelector('#apw').value,nm=reg?d.querySelector('#anm').value.trim():'';
+if(!/^[a-z0-9_.-]{3,20}$/.test(lg))return er('Login: 3-20 znaków, małe litery, cyfry lub _ . -');if(!/^\d{6}$/.test(pw))return er('PIN musi mieć dokładnie 6 cyfr.');if(reg&&(!nm||!r))return er('Wpisz imię i wybierz stopień.');
+g.disabled=true;er('');try{if(reg){const x=await sba('signup',{email:lg+AC_MAIL,password:pw});if(!x.access_token)throw new Error('Rejestracja wymaga potwierdzenia e-mail (wyłącz Confirm email w Supabase).');acSetSes(x);
+await sbr('POST','profiles',{id:SES.uid,login:lg,name:nm,rank:r.toLowerCase(),status:'pending'})}else acSetSes(await sba('token?grant_type=password',{email:lg+AC_MAIL,password:pw}));
+await acLoadMe();if(ME.status==='approved'){d.remove();await acAfter()}else acGate()}catch(e){er(acTr(e.message));g.disabled=false}}}
+function acPend(){const d=acOv('<div id="apend" style="color:#fff;text-align:center;margin-bottom:14px">Cześć, '+esc(ME.name)+'!<br>Twoje konto czeka na zatwierdzenie przez ceremoniarza. Zajrzyj tu później.</div><button id="stg">Sprawdź ponownie</button><button id="aout" style="'+acLk+'">Wyloguj</button>');
+const chk=async()=>{try{await acLoadMe();if(ME.status==='approved')acGate()}catch(e){}};d.querySelector('#stg').onclick=chk;d.querySelector('#aout').onclick=acLogout;
+clearInterval(acT);acT=setInterval(()=>{if(!document.getElementById('apend'))clearInterval(acT);else chk()},20000)}
+function acWelcome(){const d=acOv('<div style="text-align:center;color:#fff;font-size:20px">Cześć, '+esc(ME.name)+'!</div><div style="text-align:center;color:var(--mut);margin:4px 0 16px">'+PROF.r+'</div><button id="stg">Wejdź</button><button id="aout" style="'+acLk+'">To nie ja: wyloguj</button>');
+d.querySelector('#aout').onclick=acLogout;d.querySelector('#stg').onclick=async()=>{d.remove();await acAfter()}}
+function acGate(){if(!ME)acAuth(false);else if(ME.status!=='approved')acPend();else acWelcome()}
+async function acAfter(){try{const r=await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save()}else acPush()}catch(e){}tab='d';draw()}
+async function acPush(){try{if(ME&&ME.status==='approved')await sbr('POST','progress?on_conflict=user_id',{user_id:ME.id,data:{s:S,k:K}},{Prefer:'resolution=merge-duplicates,return=minimal'})}catch(e){}}
+{let t=null;const _s3=save;save=function(){_s3();clearTimeout(t);t=setTimeout(acPush,1500)}}
+function acLogout(){SES=null;ME=null;PROF=null;ADM=null;try{localStorage.removeItem('mn_ses');localStorage.removeItem('mn_prog')}catch(e){}S={};K={l:'',n:0,b:0};tab='d';clearInterval(acT);acAuth(false);draw()}
+function showStart(){if(ME)acLogout();else acAuth(false)}
+async function acStart(){const o=document.getElementById('st');if(o)o.remove();try{SES=JSON.parse(localStorage.getItem('mn_ses')||'null')}catch(e){SES=null}
+if(SES){try{await acRefresh();await acLoadMe()}catch(e){ME=null;PROF=null}}else PROF=null;acGate();draw()}
+async function admLoad(){try{const [p,g]=await Promise.all([sbr('GET','profiles?select=*&order=created_at.asc'),sbr('GET','progress?select=user_id,data')]);ADM={p:p||[],g:g||[]}}catch(e){ADM={p:[],g:[],err:e.message}}draw()}
+function admHtml(){if(!ADM){if(!admBusy){admBusy=true;admLoad()}return '<p class="note">Wczytuję…</p>'}
+const gm={};ADM.g.forEach(x=>gm[x.user_id]=x.data||{});const sel=u=>'<select data-rk="'+u.id+'" style="padding:8px;border-radius:10px;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);font:inherit">'+RK.map(x=>'<option value="'+x.toLowerCase()+'"'+(u.rank===x.toLowerCase()?' selected':'')+'>'+x+'</option>').join('')+'</select>';
+const card=(u,inner)=>'<div class="card" style="min-height:0;text-align:left"><b>'+esc(u.name)+(u.is_admin?' (admin)':'')+'</b> <span class="note">'+esc(u.login)+'</span>'+inner+'</div>';
+const pe=ADM.p.filter(u=>u.status==='pending'),me=ADM.p.filter(u=>u.status==='approved');
+let h=(ADM.err?'<p class="note" style="color:var(--bad)">Błąd: '+esc(ADM.err)+'</p>':'')+'<button class="btn" id="admr" style="text-align:center;margin:0 0 10px">Odśwież</button><h2 style="font:700 18px Georgia,serif;margin:6px 0">Oczekujący ('+pe.length+')</h2>';
+h+=pe.length?pe.map(u=>card(u,'<div style="margin:8px 0">Stopień: '+sel(u)+'</div><div class="row"><button class="btn go" data-ok="'+u.id+'" style="text-align:center">Zatwierdź</button><button class="btn" data-del="'+u.id+'" style="text-align:center">Odrzuć</button></div>')).join(''):'<p class="note">Nikt nie czeka.</p>';
+h+='<h2 style="font:700 18px Georgia,serif;margin:14px 0 6px">Członkowie ('+me.length+')</h2>';
+h+=me.map(u=>{const g=gm[u.id]||{},T=Object.values(g.s||{}).reduce((a,x)=>a+(x[0]||0),0);return card(u,'<div class="note" style="margin:4px 0;text-align:left">Poprawne odpowiedzi: '+T+' · najdłuższa seria: '+((g.k&&g.k.b)||0)+'</div><div class="row" style="align-items:center">'+sel(u)+(u.id===ME.id?'':'<button class="btn" data-del="'+u.id+'" style="text-align:center">Usuń</button>')+'</div>')}).join('');return h}
+async function admAct(f){try{await f()}catch(e){alert(e.message)}ADM=null;admBusy=false;draw()}
+function admWire(){const a=document.getElementById('app'),q=s=>a.querySelectorAll(s);
+q('[data-ok]').forEach(b=>b.onclick=()=>admAct(()=>sbr('PATCH','profiles?id=eq.'+b.dataset.ok,{status:'approved',rank:a.querySelector('select[data-rk="'+b.dataset.ok+'"]').value})));
+q('select[data-rk]').forEach(s=>s.onchange=()=>{if(!a.querySelector('[data-ok="'+s.dataset.rk+'"]'))admAct(()=>sbr('PATCH','profiles?id=eq.'+s.dataset.rk,{rank:s.value}))});
+q('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Usunąć ten profil razem z kontem?'))admAct(()=>sbr('POST','rpc/admin_delete_member',{target:b.dataset.del}))});
+const r=document.getElementById('admr');if(r)r.onclick=()=>{ADM=null;admBusy=false;draw()}}
+{const _d6=draw;draw=function(){_d6();if(!ME||!ME.is_admin)return;const nav=document.querySelector('nav');if(!nav||!nav.children[1])return;
+nav.children[1].insertAdjacentHTML('afterend','<button class="'+(tab==='z'?'on':'')+'" data-t="z">⚙️<br>Admin</button>');nav.children[2].onclick=()=>{tab='z';draw()};
+if(tab==='z'){document.getElementById('app').insertAdjacentHTML('beforeend',admHtml());admWire()}}}
+acStart();
 </script>
 </body></html>
