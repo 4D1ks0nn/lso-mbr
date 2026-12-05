@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
-"""Pobiera ogłoszenia parafialne z kanału RSS strony parafii i zapisuje je do data/ogloszenia.json."""
+"""Pobiera dane ze strony parafii (ogłoszenia, aktualności, godziny Mszy) do plików JSON w głównym katalogu."""
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
-FEED = "https://mbrozancowa.pl/category/ogloszenia-parafialne/feed/"
-OUT = "ogloszenia.json"
+BASE = "https://mbrozancowa.pl"
+FEEDS = {"ogloszenia.json": BASE + "/category/ogloszenia-parafialne/feed/",
+         "aktualnosci.json": BASE + "/category/aktualnosci-1/feed/"}
+PAGE = BASE + "/nabozenstwa/"
 LIMIT = 12
 # Pomijamy wzmianki o zmarłych parafianach (imię, wiek, ulica). Usuń tę linię, jeśli parafia woli je pokazywać.
 SKIP = re.compile(r"^(?:w tym tygodniu\s+)?zmar[łl]", re.I)
 NS = "{http://purl.org/rss/1.0/modules/content/}encoded"
+TIME = re.compile(r"^\d{1,2}[.:,]\d{2}\b")
+
+def get(url, mock):
+    d = os.environ.get("MOCK_DIR")
+    if d: return open(os.path.join(d, mock), "rb").read()
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "lso-mbr-gdynia/1.0"}), timeout=30).read()
+
+def clean(t): return re.sub(r"\s+", " ", t.replace("\xa0", " ")).strip()
 
 class Blocks(HTMLParser):
     def __init__(self):
@@ -19,28 +29,59 @@ class Blocks(HTMLParser):
         elif tag == "br" and self.cur is not None: self.cur.append(" ")
     def handle_endtag(self, tag):
         if tag in ("p", "li") and self.cur is not None:
-            t = re.sub(r"\s+", " ", "".join(self.cur).replace("\xa0", " ")).strip()
-            t = re.sub(r"^\d+\s*[.)]\s*", "", t)
+            t = re.sub(r"^\d+\s*[.)]\s*", "", clean("".join(self.cur)))
             if t and not SKIP.match(t): self.out.append(t)
             self.cur = None
     def handle_data(self, d):
         if self.cur is not None: self.cur.append(d)
 
-def main():
-    if os.environ.get("FEED_FILE"):
-        raw = open(os.environ["FEED_FILE"], "rb").read()
-    else:
-        req = urllib.request.Request(FEED, headers={"User-Agent": "lso-mbr-gdynia/1.0"})
-        raw = urllib.request.urlopen(req, timeout=30).read()
+def feed(url, mock):
     posts = []
-    for it in ET.fromstring(raw).iter("item"):
+    for it in ET.fromstring(get(url, mock)).iter("item"):
         p = Blocks(); p.feed(it.findtext(NS) or "")
-        posts.append({"title": re.sub(r"\s+", " ", (it.findtext("title") or "").replace("\xa0", " ")).strip(),
-                      "date": parsedate_to_datetime(it.findtext("pubDate")).isoformat(),
-                      "url": it.findtext("link") or "", "items": p.out})
+        posts.append({"title": clean(it.findtext("title") or ""), "date": parsedate_to_datetime(it.findtext("pubDate")).isoformat(),
+                      "url": it.findtext("link") or "", "items": p.out[:25]})
     posts = [p for p in posts if p["items"]][:LIMIT]
-    if not posts: sys.exit("Brak ogłoszeń w kanale. Nic nie zapisuję.")
-    open(OUT, "w", encoding="utf-8").write(json.dumps(posts, ensure_ascii=False, indent=1) + "\n")
-    print("Zapisano", len(posts), "wpisów")
+    if not posts: raise ValueError("brak wpisów w kanale")
+    return posts
+
+class Page(HTMLParser):
+    """Zbiera nagłówki h3-h5 i akapity jako listę (tag, tekst); <br> zamienia na nową linię."""
+    def __init__(self):
+        super().__init__(); self.items = []; self.tag = None; self.buf = []
+    def handle_starttag(self, tag, attrs):
+        if tag in ("h3", "h4", "h5", "p", "li"): self.tag = tag; self.buf = []
+        elif tag == "br" and self.tag: self.buf.append("\n")
+    def handle_endtag(self, tag):
+        if tag == self.tag: self.items.append((tag, "".join(self.buf))); self.tag = None
+    def handle_data(self, d):
+        if self.tag: self.buf.append(d)
+
+def masses(url, mock):
+    pg = Page(); pg.feed(get(url, mock).decode("utf-8", "replace"))
+    title, secs, cur = "Porządek Mszy świętych", [], None
+    for tag, raw in pg.items:
+        if tag == "h3" and "Porządek" in raw: title = clean(raw)
+        elif tag == "h4":
+            cur = {"name": clean(raw), "lines": []}; secs.append(cur)
+        elif cur is not None:
+            for ln in raw.split("\n"):
+                for part in re.split(r"\s+(?=\d{1,2}[.:]\d{2}\s*[–-])", clean(ln)):
+                    if TIME.match(part): cur["lines"].append(part)
+    secs = [s for s in secs if s["lines"]]
+    if not secs: raise ValueError("nie znaleziono godzin Mszy")
+    return {"title": title, "sections": secs}
+
+def save(name, data):
+    open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+
+def main():
+    ok = 0
+    jobs = [(n, lambda u=u, n=n: feed(u, n.replace(".json", ".xml"))) for n, u in FEEDS.items()]
+    jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html")))
+    for name, f in jobs:
+        try: save(name, f()); ok += 1; print("OK", name)
+        except Exception as e: print("BŁĄD", name, "-", e)
+    if not ok: sys.exit("Nic nie udało się pobrać.")
 
 if __name__ == "__main__": main()

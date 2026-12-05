@@ -1,0 +1,33 @@
+{
+ "title": "Porządek Mszy świętych w parafii p.w. Matki Boskiej Różańcowej w Gdyni Demptowie",
+ "sections": [
+  {
+   "name": "NIEDZIELE I ŚWIĘTA",
+   "lines": [
+    "8.00 – górny kościół",
+    "9.30 – dolny kościół",
+    "10.30 – górny kościół",
+    "11.30 – dolny kościół",
+    "12.30 – SUMA, górny kościół",
+    "18.00 – dolny kościół"
+   ]
+  },
+  {
+   "name": "DNI POWSZEDNIE",
+   "lines": [
+    "8.30 – dolny kościół",
+    "18.00 – dolny kościół"
+   ]
+  },
+  {
+   "name": "PIERWSZY PIĄTEK MIESIĄCA",
+   "lines": [
+    "8.30 – górny kościół",
+    "17:30 – górny kościół",
+    "17:30 – górny kościół (Msza św. dla dzieci)",
+    "18:00 – górny kościół",
+    "19:00 – górny kościół (Msza św. dla młodzieży)"
+   ]
+  }
+ ]
+}

@@ -693,8 +693,8 @@ return AG.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"
 {const _d5=draw;draw=function(){_d5();const nav=document.querySelector('nav');if(!nav)return;
 nav.firstElementChild.insertAdjacentHTML('afterend','<button class="'+(tab==='a'?'on':'')+'" data-t="a">📢<br>Info</button>');
 nav.children[1].onclick=()=>{tab='a';draw()};
-if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
-{const _hh=homeHtml;homeHtml=function(){_hh();const c=document.getElementById('chg');if(c)c.parentElement.insertAdjacentHTML('beforebegin',lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
+if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',infoHtml())}}
+{const _hh=homeHtml;homeHtml=function(){_hh();const c=document.getElementById('chg');if(c)c.parentElement.insertAdjacentHTML('beforebegin',infoHtml())}}
 </script>
 <script>
 /* KONTA: logowanie, rejestracja, zatwierdzanie (Supabase przez zwykłe zapytania fetch, bez bibliotek) */
@@ -767,5 +767,21 @@ async function lsoAct(f){try{await f()}catch(e){alert(e.message)}LSO=null;lsoT=0
 {const _aw=admWire;admWire=function(){_aw();const a=document.getElementById('app'),b=a.querySelector('#lsoadd');
 if(b)b.onclick=()=>{const t=a.querySelector('#lt').value.trim(),x=a.querySelector('#lb').value.trim();if(!t)return alert('Wpisz tytuł ogłoszenia.');lsoAct(()=>sbr('POST','lso_posts',{title:t,body:x}))};
 a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć to ogłoszenie?'))lsoAct(()=>sbr('DELETE','lso_posts?id=eq.'+d.dataset.lp))})}}
+</script>
+<script>
+/* INFO: przełącznik Ogłoszenia / Aktualności / Msze (pliki JSON odświeża harmonogram GitHub Actions) */
+let infTab='o',AK=null,akBusy=false,NB=null,nbBusy=false;
+const jget=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject());
+function psHtml(L,empty){if(!L||!L.length)return '<p class="note">'+empty+'</p>';
+return L.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"${i?'':' open'}><summary style="cursor:pointer;font-weight:700">${esc(p.title)}</summary><div class="note" style="margin:4px 0;text-align:left">${new Date(p.date).toLocaleDateString('pl-PL')}</div>${p.items.map(t=>`<p style="margin:6px 0;text-align:left">${esc(t)}</p>`).join('')}<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Otwórz na stronie parafii</a></details>`).join('')+'<p class="note" style="font-size:12px">Źródło: strona parafii mbrozancowa.pl, odświeżane automatycznie.</p>'}
+function akHtml(){if(AK===null){if(!akBusy){akBusy=true;jget('aktualnosci.json').then(d=>{AK=d}).catch(()=>{AK=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
+return psHtml(AK,'Aktualności pojawią się po pierwszym pobraniu ze strony parafii.')}
+function nbHtml(){if(NB===null){if(!nbBusy){nbBusy=true;jget('nabozenstwa.json').then(d=>{NB=d}).catch(()=>{NB=false}).then(()=>draw())}return '<p class="note">Wczytuję…</p>'}
+if(!NB)return '<p class="note">Nie udało się wczytać godzin Mszy.</p>';
+return '<p class="note" style="text-align:left">'+esc(NB.title)+'</p>'+NB.sections.map(x=>`<div class="card" style="min-height:0;text-align:left"><div class="a" style="font-size:18px">${esc(x.name)}</div>${x.lines.map(l=>`<div style="margin:4px 0">${esc(l)}</div>`).join('')}</div>`).join('')+'<p class="note" style="font-size:12px">Źródło: <a href="https://mbrozancowa.pl/nabozenstwa/" target="_blank" rel="noopener" style="color:var(--acc)">strona parafii</a>. Zmiany godzin parafia podaje w ogłoszeniach.</p>'}
+function infoHtml(){const T=[['o','Ogłoszenia'],['a','Aktualności'],['m','Msze']];
+return '<div class="row" style="margin:0 0 10px">'+T.map(x=>'<button class="btn'+(x[0]===infTab?' go':'')+'" data-inf="'+x[0]+'" style="text-align:center;padding:10px 4px">'+x[1]+'</button>').join('')+'</div>'
++(infTab==='a'?akHtml():infTab==='m'?nbHtml():lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}
+{const _d7=draw;draw=function(){_d7();document.querySelectorAll('[data-inf]').forEach(b=>b.onclick=()=>{infTab=b.dataset.inf;draw()})}}
 </script>
 </body></html>
