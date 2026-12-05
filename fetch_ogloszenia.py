@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 
 BASE = "https://mbrozancowa.pl"
 FEEDS = {"ogloszenia.json": BASE + "/category/ogloszenia-parafialne/feed/",
-         "aktualnosci.json": BASE + "/category/aktualnosci-1/feed/"}
+         "aktualnosci.json": BASE + "/category/aktualnosci/feed/"}
 PAGE = BASE + "/nabozenstwa/"
 LIMIT = 12
 # Pomijamy wzmianki o zmarłych parafianach (imię, wiek, ulica). Usuń tę linię, jeśli parafia woli je pokazywać.
