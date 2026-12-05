@@ -693,8 +693,8 @@ return AG.map((p,i)=>`<details class="card" style="min-height:0;text-align:left"
 {const _d5=draw;draw=function(){_d5();const nav=document.querySelector('nav');if(!nav)return;
 nav.firstElementChild.insertAdjacentHTML('afterend','<button class="'+(tab==='a'?'on':'')+'" data-t="a">📢<br>Info</button>');
 nav.children[1].onclick=()=>{tab='a';draw()};
-if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',agHtml())}}
-{const _hh=homeHtml;homeHtml=function(){_hh();const c=document.getElementById('chg');if(c)c.parentElement.insertAdjacentHTML('beforebegin','<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
+if(tab==='a')document.getElementById('app').insertAdjacentHTML('beforeend',lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
+{const _hh=homeHtml;homeHtml=function(){_hh();const c=document.getElementById('chg');if(c)c.parentElement.insertAdjacentHTML('beforebegin',lsoHtml()+'<h2 style="font:700 20px Georgia,serif;margin:14px 0 8px">Ogłoszenia parafialne</h2>'+agHtml())}}
 </script>
 <script>
 /* KONTA: logowanie, rejestracja, zatwierdzanie (Supabase przez zwykłe zapytania fetch, bez bibliotek) */
@@ -750,5 +750,22 @@ const r=document.getElementById('admr');if(r)r.onclick=()=>{ADM=null;admBusy=fal
 nav.children[1].insertAdjacentHTML('afterend','<button class="'+(tab==='z'?'on':'')+'" data-t="z">⚙️<br>Admin</button>');nav.children[2].onclick=()=>{tab='z';draw()};
 if(tab==='z'){document.getElementById('app').insertAdjacentHTML('beforeend',admHtml());admWire()}}}
 acStart();
+</script>
+<script>
+/* OGŁOSZENIA LSO: tylko dla zatwierdzonych członków; dodaje i usuwa administrator (tabela lso_posts) */
+let LSO=null,lsoT=0,lsoBusy=false;
+async function lsoLoad(){try{LSO=(await sbr('GET','lso_posts?select=*&order=created_at.desc&limit=30'))||[]}catch(e){LSO=[]}lsoT=Date.now();lsoBusy=false;draw()}
+function lsoEnsure(){if(!lsoBusy&&(LSO===null||Date.now()-lsoT>60000)){lsoBusy=true;lsoLoad()}}
+function lsoHtml(){if(!ME||ME.status!=='approved')return '';lsoEnsure();
+const h='<h2 style="font:700 20px Georgia,serif;margin:6px 0 8px">Ogłoszenia LSO</h2>';if(LSO===null)return h+'<p class="note">Wczytuję…</p>';
+return h+(LSO.length?LSO.map(x=>'<div class="card" style="min-height:0;text-align:left;border-left:4px solid #e8b84a"><b>'+esc(x.title)+'</b><div class="note" style="margin:2px 0 6px;text-align:left">'+new Date(x.created_at).toLocaleString('pl-PL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'</div><div style="text-align:left">'+esc(x.body).replace(/\n/g,'<br>')+'</div></div>').join(''):'<p class="note">Na razie brak ogłoszeń LSO.</p>')}
+function lsoForm(){lsoEnsure();const f='width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:inherit;margin-bottom:8px';
+return '<h2 style="font:700 18px Georgia,serif;margin:6px 0">Ogłoszenia LSO</h2><div class="card" style="min-height:0;text-align:left"><input id="lt" maxlength="120" placeholder="Tytuł (np. Zbiórka w sobotę)" style="'+f+'"><textarea id="lb" rows="4" maxlength="5000" placeholder="Treść (godzina, miejsce, kto ma przyjść)" style="'+f+'"></textarea><button class="btn go" id="lsoadd" style="text-align:center">Dodaj ogłoszenie</button></div>'
++(LSO||[]).map(x=>'<div class="card" style="min-height:0;text-align:left"><b>'+esc(x.title)+'</b><div class="note" style="margin:2px 0;text-align:left">'+new Date(x.created_at).toLocaleDateString('pl-PL')+'</div><button class="btn" data-lp="'+x.id+'" style="text-align:center">Usuń</button></div>').join('')}
+async function lsoAct(f){try{await f()}catch(e){alert(e.message)}LSO=null;lsoT=0;lsoBusy=false;draw()}
+{const _ah=admHtml;admHtml=function(){return lsoForm()+_ah()}}
+{const _aw=admWire;admWire=function(){_aw();const a=document.getElementById('app'),b=a.querySelector('#lsoadd');
+if(b)b.onclick=()=>{const t=a.querySelector('#lt').value.trim(),x=a.querySelector('#lb').value.trim();if(!t)return alert('Wpisz tytuł ogłoszenia.');lsoAct(()=>sbr('POST','lso_posts',{title:t,body:x}))};
+a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć to ogłoszenie?'))lsoAct(()=>sbr('DELETE','lso_posts?id=eq.'+d.dataset.lp))})}}
 </script>
 </body></html>
