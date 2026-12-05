@@ -2,12 +2,15 @@
 """Pobiera dane ze strony parafii (ogłoszenia, aktualności, godziny Mszy) do plików JSON w głównym katalogu."""
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
+from html import unescape
 from html.parser import HTMLParser
 
 BASE = "https://mbrozancowa.pl"
 FEEDS = {"ogloszenia.json": BASE + "/category/ogloszenia-parafialne/feed/",
          "aktualnosci.json": BASE + "/category/aktualnosci/feed/"}
 PAGE = BASE + "/nabozenstwa/"
+INT_FEED = BASE + "/category/intencje-mszalne/feed/"
+SB_URL = "https://njmwkktkctmfeyhqzbky.supabase.co"
 LIMIT = 12
 # Pomijamy wzmianki o zmarłych parafianach (imię, wiek, ulica). Usuń tę linię, jeśli parafia woli je pokazywać.
 SKIP = re.compile(r"^(?:w tym tygodniu\s+)?zmar[łl]", re.I)
@@ -72,15 +75,39 @@ def masses(url, mock):
     if not secs: raise ValueError("nie znaleziono godzin Mszy")
     return {"title": title, "sections": secs}
 
+def text_lines(html):
+    html = re.sub(r"(?i)</t[dh]>", " ", html)
+    html = re.sub(r"(?i)<br\s*/?>|</(p|li|tr|h[1-6]|div)>", "\n", html)
+    return [l for l in (clean(x) for x in unescape(re.sub(r"<[^>]+>", "", html)).split("\n")) if l]
+
+def intentions():
+    """Intencje mszalne trafiają do bazy (tylko dla zatwierdzonych członków), a nie do publicznego repozytorium."""
+    rows = []
+    for it in ET.fromstring(get(INT_FEED, "intencje.xml")).iter("item"):
+        rows.append({"id": it.findtext("guid") or it.findtext("link"), "title": clean(it.findtext("title") or ""), "url": it.findtext("link") or "",
+                     "posted_at": parsedate_to_datetime(it.findtext("pubDate")).isoformat(), "body": "\n".join(text_lines(it.findtext(NS) or ""))})
+    rows = [r for r in rows if r["body"]][:8]
+    if not rows: raise ValueError("brak intencji w kanale")
+    if os.environ.get("DRY"): print(json.dumps(rows, ensure_ascii=False)[:700]); return
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+    if not key: print("POMINIĘTO intencje: brak sekretu SUPABASE_SERVICE_KEY"); return
+    h = {"apikey": key, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal"}
+    if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
+    urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/intentions?on_conflict=id", data=json.dumps(rows).encode(), headers=h, method="POST"), timeout=30)
+
 def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
 def main():
     ok = 0
-    jobs = [(n, lambda u=u, n=n: feed(u, n.replace(".json", ".xml"))) for n, u in FEEDS.items()]
-    jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html")))
-    for name, f in jobs:
-        try: save(name, f()); ok += 1; print("OK", name)
+    jobs = [(n, lambda u=u, n=n: feed(u, n.replace(".json", ".xml")), True) for n, u in FEEDS.items()]
+    jobs.append(("nabozenstwa.json", lambda: masses(PAGE, "nabozenstwa.html"), True))
+    jobs.append(("intencje (baza)", intentions, False))
+    for name, f, to_file in jobs:
+        try:
+            d = f()
+            if to_file: save(name, d)
+            ok += 1; print("OK", name)
         except Exception as e: print("BŁĄD", name, "-", e)
     if not ok: sys.exit("Nic nie udało się pobrać.")
 
