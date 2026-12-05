@@ -174,7 +174,7 @@ async function init(){cur=Math.random()*C.length|0;
 try{const db=cl.use?await cl.use('db'):null,us=cl.use?await cl.use('user'):null;if(db&&us){CB=db;CU=us;const id=await us.id();admin=await us.canEdit();
 if(id){ref=db.collection('progress').doc(id);const d=await ref.get();if(d.exists){S=d.data().s||{};K=d.data().k||K}}
 if(admin)watch()}}catch(e){}
-if(!ref)note='Postęp zapisuje się tylko na tym urządzeniu (w tej przeglądarce).';draw()}
+if(!ref)note='Postęp zapisuje się na Twoim koncie.';draw()}
 function watch(){CB.collection('progress').onSnapshot(async snap=>{const ids=snap.docs.map(d=>d.id);let pr={};try{pr=await CU.profiles(ids)}catch(e){}
 rows=snap.docs.map(d=>{const v=d.data(),s=v.s||{};const m=C.filter((c,i)=>(s[i]&&s[i][2]||0)>=2).length;
 const weak=Object.entries(s).filter(([k,a])=>a[1]>0&&C[k]&&!isDz(k)).sort((a,b)=>b[1][1]-a[1][1]).slice(0,3).map(([k])=>C[k][1]);
