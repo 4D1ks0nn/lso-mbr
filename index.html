@@ -800,4 +800,10 @@ const r=[...document.querySelectorAll('.hd .rk')].find(e=>/opanowane/.test(e.tex
 const b=document.querySelector('.bar i');if(b)b.style.width=Math.max(pc,P?2:0)+'%';
 if(tab==='f'){const fc=document.getElementById('fc');if(fc){const n=Math.min((S[cur]&&S[cur][2])||0,2);fc.insertAdjacentHTML('afterend','<div class="note" style="text-align:center;margin:6px 0">'+'●'.repeat(n)+'○'.repeat(2-n)+' · 2 dobre odpowiedzi z rzędu = fiszka opanowana</div>')}}}}
 </script>
+<script>
+/* ŁĄCZNIK DO SYMULATORA 3D: przycisk na górze zakładki Ołtarz otwiera oltarz3d.html */
+{const _d9=draw;draw=function(){_d9();if(tab!=='o'||document.getElementById('sim3d'))return;
+const h=document.querySelector('.hero')||document.querySelector('nav');if(!h)return;
+h.insertAdjacentHTML('afterend','<a id="sim3d" class="btn go" href="oltarz3d.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px">🕯️ Symulator rozkładania ołtarza 3D</a>')}}
+</script>
 </body></html>

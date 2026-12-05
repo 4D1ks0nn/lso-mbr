@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Symulator rozkładania ołtarza 3D — LSO MBR Gdynia</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #14100d;
+      --panel-bg: rgba(29, 22, 17, 0.94);
+      --panel-border: rgba(216, 178, 94, 0.26);
+      --gold: #d8b25e;
+      --gold-bright: #f2d488;
+      --text-main: #f4ede0;
+      --text-muted: #b7a892;
+      --ok: #57c287;
+      --warn: #ebb047;
+      --err: #e56b5a;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(216, 178, 94, 0.16), transparent 52%),
+        linear-gradient(180deg, #1b140f 0%, #0e0b09 100%);
+      color: var(--text-main);
+    }
+
+    .sim-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .sim-btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      transition: all 0.16s ease;
+    }
+
+    .sim-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(216, 178, 94, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .sim-btn.active {
+      background: linear-gradient(135deg, rgba(242, 212, 136, 0.28), rgba(185, 139, 50, 0.32));
+      border-color: var(--gold);
+      color: var(--gold-bright);
+    }
+
+    .sim-btn.green-active {
+      background: linear-gradient(135deg, #2fb87c, #1f8e5d);
+      border-color: #47d195;
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(39, 168, 112, 0.32);
+    }
+
+    .sim-btn.primary {
+      background: linear-gradient(135deg, #e5bf69, #b5862c);
+      color: #1d1307;
+      border-color: transparent;
+    }
+
+    .sim-btn.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .sim-btn.danger {
+      background: rgba(229, 107, 90, 0.15);
+      border-color: rgba(229, 107, 90, 0.45);
+      color: #ffb7ac;
+    }
+
+    .sim-btn.danger:hover {
+      background: rgba(229, 107, 90, 0.25);
+    }
+
+    .add-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(216, 178, 94, 0.26);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .add-chip:hover {
+      background: rgba(216, 178, 94, 0.15);
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    .add-chip .plus {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: rgba(216, 178, 94, 0.24);
+      color: var(--gold-bright);
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    #sceneContainer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #sceneContainer canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Górny pasek aplikacji LSO MBR Gdynia -->
+  <header class="sticky top-0 z-20 px-4 sm:px-6 py-3.5 bg-[#120d0a]/92 backdrop-blur-md border-b border-[rgba(216,178,94,0.25)] flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <a href="./" class="px-3 py-2 rounded-xl text-xs font-bold text-[#f2d488] bg-white/5 border border-[#d8b25e]/30 hover:bg-white/10 shrink-0">&larr; Aplikacja</a>
+      <div class="w-10 h-10 rounded-xl grid place-items-center font-extrabold text-xs text-[#211609] bg-gradient-to-br from-[#f3d68b] to-[#b98b32] shadow-md shrink-0">
+        LSO
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#f4ede0]">
+            Symulator Ołtarza 3D
+          </h1>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#d8b25e]/20 text-[#f2d488] border border-[#d8b25e]/35">
+            LSO MBR Gdynia
+          </span>
+        </div>
+        <p class="text-xs text-[#b7a892]">
+          Pełny stół ołtarzowy 3D • Wyraźny kontrast tkanin • Przeciąganie i ocena 0–100%
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Tryby liturgiczne -->
+      <div class="seg-group" role="group" aria-label="Tryb liturgiczny">
+        <button id="lit-single" class="sim-btn green-active" type="button">Jeden kielich</button>
+        <button id="lit-multi" class="sim-btn" type="button">Kilka kielichów i puszek</button>
+      </div>
+
+      <!-- Widoki kamery -->
+      <div class="seg-group" role="group" aria-label="Widok kamery">
+        <button id="cam-persp" class="sim-btn active" type="button">Perspektywa LSO (widok na nawę)</button>
+        <button id="cam-top" class="sim-btn" type="button">Widok z góry (od księdza)</button>
+      </div>
+
+      <!-- Akcje układu -->
+      <div class="seg-group" role="group" aria-label="Akcje układu">
+        <button id="btn-empty" class="sim-btn" type="button">Od nowa / Wyczyść</button>
+        <button id="btn-template" class="sim-btn" type="button">Pokaż wzór (100%)</button>
+        <button id="btn-tidy" class="sim-btn primary" type="button">Wyrównaj</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Główna siatka -->
+  <main class="flex-1 max-w-[1580px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- Lewa kolumna: Scena 3D i kredens -->
+    <section class="lg:col-span-8 flex flex-col gap-3.5 min-w-0">
+      <div class="relative rounded-2xl overflow-hidden border border-[rgba(216,178,94,0.3)] bg-[#100c09] shadow-2xl aspect-[16/10] min-h-[390px] sm:min-h-[480px]">
+        <div id="sceneContainer"></div>
+
+        <!-- Górne pigułki informacyjne -->
+        <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex flex-wrap gap-2">
+            <div class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#120d0a]/82 border border-white/15 backdrop-blur-md text-[#f4ede0]">
+              Kamera: <strong id="hud-cam" class="text-[#f2d488]">Perspektywa LSO (widok na nawę)</strong>
+            </div>
+            <div class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#120d0a]/82 border border-white/15 backdrop-blur-md text-[#f4ede0]">
+              Tryb: <strong id="hud-mode" class="text-[#57c287]">Jeden kielich</strong>
+            </div>
+          </div>
+
+          <div class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#120d0a]/82 border border-[#d8b25e]/35 backdrop-blur-md text-[#f2d488]">
+            Strefa kredensu: prawa krawędź stołu
+          </div>
+        </div>
+
+        <!-- Dolna etykieta orientacji księdza -->
+        <div class="pointer-events-none absolute bottom-3 left-3 right-3 flex justify-center z-10">
+          <div class="px-3.5 py-1 rounded-full text-[11px] font-semibold bg-[#120d0a]/82 border border-white/15 backdrop-blur-md text-[#b7a892]">
+            Dolna krawędź stołu — strona księdza (tu skierowany jest czerwony krzyżyk korporału)
+          </div>
+        </div>
+      </div>
+
+      <!-- Kredens do dokładania naczyń i bielizny kielichowej -->
+      <div class="sim-panel rounded-2xl p-3.5 sm:p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#d8b25e]">
+            Kredens — dodaj na ołtarz 3D
+          </span>
+          <span class="text-xs text-[#b7a892]">
+            Chwyć i przesuń element po blacie • przeciągnij tło, żeby obrócić widok, kółko lub szczypnięcie: zoom • <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-[#f4ede0]">R</kbd> lub podwójne kliknięcie obraca o 90°
+          </span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button class="add-chip" data-add="corporal" type="button">
+            <span class="plus">+</span> Korporał (3×3)
+          </button>
+          <button class="add-chip" data-add="paten" type="button">
+            <span class="plus">+</span> Patena
+          </button>
+          <button class="add-chip" data-add="chalice_main" type="button">
+            <span class="plus">+</span> Kielich główny
+          </button>
+          <button class="add-chip" data-add="purificator" type="button">
+            <span class="plus">+</span> Puryfikaterz (wąski)
+          </button>
+          <button class="add-chip" data-add="pall" type="button">
+            <span class="plus">+</span> Palka
+          </button>
+          <button class="add-chip" data-add="chalice_extra" type="button">
+            <span class="plus">+</span> Dodatkowy kielich
+          </button>
+          <button class="add-chip" data-add="ciborium" type="button">
+            <span class="plus">+</span> Puszka (cyborium)
+          </button>
+          <button class="add-chip" data-add="missal" type="button">
+            <span class="plus">+</span> Mszał na pulpicie
+          </button>
+          <button class="add-chip" data-add="mic" type="button">
+            <span class="plus">+</span> Mikrofon ołtarzowy
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prawa kolumna: Ocena procentowa 0–100%, szczegóły wybranego elementu i legenda kolorów -->
+    <aside class="lg:col-span-4 flex flex-col gap-3.5">
+      <div class="sim-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold text-[#f2d488]">Ocena rozłożenia ołtarza</h2>
+          <span id="status-badge" class="text-[11px] font-semibold text-[#57c287]">Na żywo</span>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <div class="text-xs text-[#b7a892]">Zgodność z wzorcem LSO</div>
+              <div id="score-label" class="text-xs sm:text-sm font-bold text-[#f4ede0] mt-0.5">
+                Brawo! Ołtarz rozłożony wzorcowo
+              </div>
+            </div>
+            <div id="score-num" class="text-3xl font-extrabold text-[#57c287]">100%</div>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div id="score-bar" class="h-full rounded-full bg-[#57c287] transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <ul id="check-list" class="space-y-2 text-xs leading-relaxed"></ul>
+      </div>
+
+      <div class="sim-panel rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-[#f2d488] mb-2">Wybrany element</h2>
+        <div id="selected-info" class="text-xs text-[#b7a892] leading-relaxed">
+          Kliknij i przeciągnij dowolny element na ołtarzu 3D. Puryfikaterz i palkę możesz przeciągnąć bezpośrednio na kielich, aby go nakryć.
+        </div>
+
+        <div class="flex flex-wrap gap-2 mt-3.5">
+          <button id="btn-rotate" class="sim-btn" type="button">Obróć 90° (R)</button>
+          <button id="btn-cover-chalice" class="sim-btn" type="button">Nałóż na kielich</button>
+          <button id="btn-uncover" class="sim-btn" type="button">Zdejmij z kielicha</button>
+          <button id="btn-delete" class="sim-btn danger" type="button">Usuń</button>
+        </div>
+      </div>
+
+      <div class="sim-panel rounded-2xl p-4">
+        <h2 class="text-sm font-bold text-[#f2d488] mb-2.5">Rozróżnienie tkanin i naczyń</h2>
+        <div class="grid grid-cols-2 gap-2 text-xs text-[#b7a892] mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-sm bg-[#e9dec8] border border-[#b89242] shrink-0"></span>
+            <span>Obrus kremowy</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-sm bg-[#fbf8f0] border border-[#9e7d3b] shrink-0"></span>
+            <span>Korporał (kość słoniowa)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-sm bg-[#dfd1b5] border border-[#8f7a58] shrink-0"></span>
+            <span>Puryfikaterz (ciepły len)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-sm bg-[#fffcf4] border-2 border-[#c99b3b] shrink-0"></span>
+            <span>Palka (złota ramka)</span>
+          </div>
+        </div>
+
+        <div id="rules-summary" class="text-xs text-[#b7a892] space-y-1.5 leading-relaxed border-t border-white/10 pt-2.5">
+          <p>• <strong class="text-[#f4ede0]">Korporał:</strong> na środku stołu, czerwony krzyżyk przy dolnej krawędzi (od strony księdza).</p>
+          <p>• <strong class="text-[#f4ede0]">Patena:</strong> na środku korporału.</p>
+          <p>• <strong class="text-[#f4ede0]">Palka:</strong> po prawej przy prawym górnym rogu korporału.</p>
+          <p>• <strong class="text-[#f4ede0]">Puryfikaterz:</strong> wąski, ułożony <strong class="text-[#f2d488]">pionowo</strong> (dłuższym bokiem wzdłuż prawej krawędzi korporału) bezpośrednio pod palką.</p>
+          <p>• <strong class="text-[#f4ede0]">Kielich główny:</strong> po prawej stronie od puryfikaterza.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      const container = document.getElementById("sceneContainer");
+
+      // Renderer Three.js r128
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      const MOBILE = window.matchMedia("(pointer: coarse)").matches;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1f1915);
+      scene.fog = new THREE.FogExp2(0x1d1713, 0.013);
+
+      const camera = new THREE.PerspectiveCamera(44, 16 / 10, 0.1, 130);
+
+      // Oświetlenie kościelne dające czytelny światłocień na tkaninach
+      const hemiLight = new THREE.HemisphereLight(0xfff4e0, 0x3b2d22, 0.78);
+      hemiLight.position.set(0, 14, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffe6bd, 1.05);
+      dirLight.position.set(5.2, 9.8, 5.6);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = MOBILE ? 1024 : 2048;
+      dirLight.shadow.mapSize.height = MOBILE ? 1024 : 2048;
+      dirLight.shadow.camera.near = 0.5;
+      dirLight.shadow.camera.far = 30;
+      const sc = 5.2;
+      dirLight.shadow.camera.left = -sc;
+      dirLight.shadow.camera.right = sc;
+      dirLight.shadow.camera.top = sc;
+      dirLight.shadow.camera.bottom = -sc;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      const choirLight = new THREE.PointLight(0x88c8ff, 0.78, 36);
+      choirLight.position.set(0, 7.2, -16.5);
+      scene.add(choirLight);
+
+      // Powiększony stół ołtarzowy 3D (11.4 x 5.0), wszystkie 4 brzegi wyraźnie widoczne
+      const TABLE_W = 11.4;
+      const TABLE_D = 5.0;
+      const TABLE_HALF_W = TABLE_W * 0.5;
+      const TABLE_HALF_D = TABLE_D * 0.5;
+      const TABLE_TOP_Y = 0.0;
+
+      // Tekstura kremowo-piaskowego obrusa (#e6dcc8) ze złotym pasem haftowanym przy brzegach
+      function createAltarClothTexture() {
+        const c = document.createElement("canvas");
+        c.width = 1024;
+        c.height = 640;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#e9dec8";
+        g.fillRect(0, 0, 1024, 640);
+
+        // Delikatny splot tkaniny lnianej obrusa
+        g.strokeStyle = "rgba(138, 120, 92, 0.09)";
+        g.lineWidth = 1;
+        for (let x = 0; x < 1024; x += 6) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, 640);
+          g.stroke();
+        }
+        for (let y = 0; y < 640; y += 6) {
+          g.beginPath();
+          g.moveTo(0, y);
+          g.lineTo(1024, y);
+          g.stroke();
+        }
+
+        // Wyraźna ciemnozłota obwódka zewnętrzna krawędzi stołu
+        g.strokeStyle = "#9c752b";
+        g.lineWidth = 10;
+        g.strokeRect(6, 6, 1012, 628);
+
+        // Wewnętrzny złoty haftowany pas liturgiczny
+        g.strokeStyle = "rgba(182, 138, 52, 0.65)";
+        g.lineWidth = 4;
+        g.strokeRect(24, 24, 976, 592);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura niebiesko-turkusowego witraża geometrycznego za organami
+      function createStainedGlassTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 768;
+        const g = c.getContext("2d");
+
+        const grad = g.createLinearGradient(0, 0, 512, 768);
+        grad.addColorStop(0, "#123b7a");
+        grad.addColorStop(0.45, "#1978a8");
+        grad.addColorStop(0.8, "#29a8a0");
+        grad.addColorStop(1, "#184e8c");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 768);
+
+        const shards = [
+          { pts: [[60, 768], [220, 320], [340, 768]], col: "rgba(92, 224, 210, 0.42)" },
+          { pts: [[180, 768], [390, 210], [490, 768]], col: "rgba(56, 178, 222, 0.38)" },
+          { pts: [[20, 540], [260, 140], [380, 460]], col: "rgba(235, 215, 118, 0.28)" },
+          { pts: [[120, 280], [310, 40], [460, 340]], col: "rgba(120, 232, 226, 0.32)" }
+        ];
+        for (const s of shards) {
+          g.beginPath();
+          g.moveTo(s.pts[0][0], s.pts[0][1]);
+          for (let i = 1; i < s.pts.length; i++) g.lineTo(s.pts[i][0], s.pts[i][1]);
+          g.closePath();
+          g.fillStyle = s.col;
+          g.fill();
+        }
+
+        g.strokeStyle = "#16202a";
+        g.lineWidth = 7;
+        for (let x = 0; x <= 512; x += 64) {
+          g.beginPath();
+          g.moveTo(x, 0);
+          g.lineTo(x, 768);
+          g.stroke();
+        }
+        for (let y = 0; y <= 768; y += 64) {
+          g.beginPath();
+          g.moveTo(0, y);
+          g.lineTo(512, y);
+          g.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura marmurowej posadzki nawy z 3 okrągłymi rozetami w alejce
+      function createNaveFloorTexture() {
+        const c = document.createElement("canvas");
+        c.width = 1024;
+        c.height = 1024;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#efe6d8";
+        g.fillRect(0, 0, 1024, 1024);
+
+        g.strokeStyle = "rgba(182, 162, 136, 0.35)";
+        g.lineWidth = 2;
+        for (let i = 0; i <= 1024; i += 64) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i, 1024);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(0, i);
+          g.lineTo(1024, i);
+          g.stroke();
+        }
+
+        const rosettaYs = [220, 512, 804];
+        for (const ry of rosettaYs) {
+          g.beginPath();
+          g.arc(512, ry, 108, 0, Math.PI * 2);
+          g.strokeStyle = "#c98b68";
+          g.lineWidth = 14;
+          g.stroke();
+
+          g.beginPath();
+          g.arc(512, ry, 72, 0, Math.PI * 2);
+          g.fillStyle = "rgba(214, 152, 118, 0.45)";
+          g.fill();
+          g.strokeStyle = "#b07454";
+          g.lineWidth = 6;
+          g.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura posadzki prezbiterium ze zdjęcia: jasny kremowo-piaskowy kamień otoczony marmurową obwódką z różowo-beżowym żyłkowaniem
+      function createPresbyteryFloorTexture() {
+        const c = document.createElement("canvas");
+        c.width = 1024;
+        c.height = 1024;
+        const g = c.getContext("2d");
+
+        // Zewnętrzny różowo-beżowy marmur (obwódka wokół wyspy prezbiterium)
+        const outerGrad = g.createLinearGradient(0, 0, 1024, 1024);
+        outerGrad.addColorStop(0, "#d8b8ab");
+        outerGrad.addColorStop(0.5, "#e6cfc2");
+        outerGrad.addColorStop(1, "#cfb0a3");
+        g.fillStyle = outerGrad;
+        g.fillRect(0, 0, 1024, 1024);
+
+        // Delikatne żyłkowanie marmuru na obwódce
+        g.strokeStyle = "rgba(156, 114, 102, 0.28)";
+        g.lineWidth = 3;
+        for (let i = 0; i < 18; i++) {
+          g.beginPath();
+          g.moveTo((i * 73) % 1024, 0);
+          g.bezierCurveTo(
+            (i * 137) % 1024, 340,
+            (i * 211) % 1024, 680,
+            (i * 97 + 140) % 1024, 1024
+          );
+          g.stroke();
+        }
+
+        // Wewnętrzna płyta kremowo-piaskowego kamienia pod ołtarzem
+        g.fillStyle = "#f2e7d7";
+        g.fillRect(92, 92, 840, 840);
+
+        g.strokeStyle = "#c9aa96";
+        g.lineWidth = 6;
+        g.strokeRect(92, 92, 840, 840);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura korporału (#e8e6e0 chłodny perłowo-lniany odcień) z ciemnozłotą obwódką, wyraźną siatką 3x3 (#9a8b70) i czerwonym krzyżykiem
+      function createCorporalTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#e8e6e0";
+        g.fillRect(0, 0, 512, 512);
+
+        g.strokeStyle = "rgba(110, 96, 70, 0.11)";
+        g.lineWidth = 1;
+        for (let i = 0; i < 512; i += 6) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i, 512);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(0, i);
+          g.lineTo(512, i);
+          g.stroke();
+        }
+
+        // Złoto-brązowa obwódka wyraźnie oddzielająca korporał od obrusa
+        g.strokeStyle = "#8c6928";
+        g.lineWidth = 10;
+        g.strokeRect(6, 6, 500, 500);
+
+        // Wyraźne linie zgięć 3x3
+        g.strokeStyle = "#9a8b70";
+        g.setLineDash([12, 8]);
+        g.lineWidth = 3.5;
+        for (const frac of [1 / 3, 2 / 3]) {
+          g.beginPath();
+          g.moveTo(512 * frac, 14);
+          g.lineTo(512 * frac, 498);
+          g.stroke();
+
+          g.beginPath();
+          g.moveTo(14, 512 * frac);
+          g.lineTo(498, 512 * frac);
+          g.stroke();
+        }
+        g.setLineDash([]);
+
+        // Czerwony krzyżyk przy dolnej krawędzi (od strony księdza)
+        const cx = 256;
+        const cy = 462;
+        g.strokeStyle = "#bf3528";
+        g.lineWidth = 7;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx, cy - 22);
+        g.lineTo(cx, cy + 22);
+        g.moveTo(cx - 16, cy - 6);
+        g.lineTo(cx + 16, cy - 6);
+        g.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura wąskiego puryfikaterza (wyraźny ciepły len #cbb792)
+      function createPurificatorTexture() {
+        const c = document.createElement("canvas");
+        c.width = 180;
+        c.height = 512;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#cbb792";
+        g.fillRect(0, 0, 180, 512);
+
+        g.strokeStyle = "#735f3e";
+        g.lineWidth = 8;
+        g.strokeRect(5, 5, 170, 502);
+
+        g.strokeStyle = "rgba(96, 78, 50, 0.42)";
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(60, 14);
+        g.lineTo(60, 498);
+        g.moveTo(120, 14);
+        g.lineTo(120, 498);
+        g.stroke();
+
+        g.strokeStyle = "#b52b1f";
+        g.lineWidth = 7;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(90, 232);
+        g.lineTo(90, 280);
+        g.moveTo(72, 250);
+        g.lineTo(108, 250);
+        g.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura palki (#fffaf0 z szeroką złotą ramką i czerwono-złotym krzyżem)
+      function createPallTexture() {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#fffaf0";
+        g.fillRect(0, 0, 256, 256);
+
+        g.strokeStyle = "#b8821e";
+        g.lineWidth = 18;
+        g.strokeRect(9, 9, 238, 238);
+
+        g.strokeStyle = "#b53324";
+        g.lineWidth = 10;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(128, 68);
+        g.lineTo(128, 188);
+        g.moveTo(90, 112);
+        g.lineTo(166, 112);
+        g.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura otwartego Mszału Rzymskiego
+      function createMissalPageTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 384;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#fbf6ea";
+        g.fillRect(0, 0, 512, 384);
+
+        g.strokeStyle = "#c8b392";
+        g.lineWidth = 4;
+        g.beginPath();
+        g.moveTo(256, 8);
+        g.lineTo(256, 376);
+        g.stroke();
+
+        // Czerwone rubryki i czarny tekst modlitw
+        for (let col = 0; col < 2; col++) {
+          const ox = col === 0 ? 28 : 282;
+          g.fillStyle = "#b83226";
+          g.fillRect(ox, 28, 130, 8);
+          g.fillRect(ox, 178, 110, 7);
+
+          g.fillStyle = "#2c241d";
+          for (let row = 0; row < 14; row++) {
+            const y = 48 + row * 21;
+            if (row === 6) continue;
+            g.fillRect(ox, y, 195 - (row % 3) * 14, 5);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // Tekstura ornamentu IHS na grubych świecach ołtarzowych
+      function createCandleTexture() {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 512;
+        const g = c.getContext("2d");
+
+        g.fillStyle = "#f4ebd6";
+        g.fillRect(0, 0, 256, 512);
+
+        g.strokeStyle = "#c5983e";
+        g.lineWidth = 6;
+        g.beginPath();
+        g.moveTo(0, 52);
+        g.lineTo(256, 52);
+        g.moveTo(0, 460);
+        g.lineTo(256, 460);
+        g.stroke();
+
+        g.strokeStyle = "#b88a32";
+        g.lineWidth = 5;
+        g.beginPath();
+        g.arc(128, 240, 44, 0, Math.PI * 2);
+        g.stroke();
+
+        g.fillStyle = "#9e7122";
+        g.font = "bold 28px Georgia, serif";
+        g.textAlign = "center";
+        g.fillText("IHS", 128, 250);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      const altarClothTex = createAltarClothTexture();
+      const stainedGlassTex = createStainedGlassTexture();
+      const naveFloorTex = createNaveFloorTexture();
+      const presbyteryFloorTex = createPresbyteryFloorTexture();
+      const corporalTex = createCorporalTexture();
+      const purificatorTex = createPurificatorTexture();
+      const pallTex = createPallTexture();
+      const missalPageTex = createMissalPageTexture();
+      const candleTex = createCandleTexture();
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xe2b346,
+        metalness: 0.84,
+        roughness: 0.24
+      });
+      const patenGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xd99b26,
+        emissive: 0x3b2404,
+        emissiveIntensity: 0.35,
+        metalness: 0.82,
+        roughness: 0.22
+      });
+      const patenRimMat = new THREE.MeshStandardMaterial({
+        color: 0xa86f12,
+        metalness: 0.88,
+        roughness: 0.24
+      });
+      const brassCrossMat = new THREE.MeshStandardMaterial({
+        color: 0xc99632,
+        metalness: 0.88,
+        roughness: 0.22
+      });
+      const wineMat = new THREE.MeshStandardMaterial({
+        color: 0x6e1420,
+        metalness: 0.12,
+        roughness: 0.2
+      });
+      const hostMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.72
+      });
+
+      const TYPE_META = {
+        corporal: {
+          name: "Korporał (3×3)",
+          w: 2.08,
+          d: 2.08,
+          hitH: 0.08,
+          baseY: 0.002,
+          radius: 1.46,
+          tip: "Kwadratowy korporał (kość słoniowa) z liniami zgięć 3×3 i czerwonym krzyżykiem skierowanym ku dolnej krawędzi stołu (strona księdza)."
+        },
+        paten: {
+          name: "Patena z hostią",
+          w: 0.56,
+          d: 0.56,
+          hitH: 0.15,
+          baseY: 0.015,
+          radius: 0.34,
+          tip: "Złota patena z białą hostią — układana centralnie na głównym korporale."
+        },
+        chalice_main: {
+          name: "Kielich główny",
+          w: 0.54,
+          d: 0.54,
+          hitH: 0.64,
+          baseY: 0.015,
+          radius: 0.33,
+          tip: "Kielich główny z rubinowym wnętrzem czaszy — stawiany po prawej stronie od pionowo ułożonego puryfikaterza."
+        },
+        purificator: {
+          name: "Puryfikaterz (wąski)",
+          w: 0.36,
+          d: 1.06,
+          hitH: 0.13,
+          baseY: 0.01,
+          radius: 0.56,
+          tip: "Wąski puryfikaterz (ciepły len). Ułożony pionowo dłuższym bokiem przy prawej krawędzi korporału pod palką albo na czaszy kielicha."
+        },
+        pall: {
+          name: "Palka",
+          w: 0.56,
+          d: 0.56,
+          hitH: 0.14,
+          baseY: 0.012,
+          radius: 0.38,
+          tip: "Palka ze złotą ramką i krzyżem. Przy głównym zestawie leży przy prawym górnym rogu korporału; na dodatkowym kielichu nakrywa puryfikaterz."
+        },
+        chalice_extra: {
+          name: "Dodatkowy kielich",
+          w: 0.5,
+          d: 0.5,
+          hitH: 0.6,
+          baseY: 0.015,
+          radius: 0.31,
+          tip: "Dodatkowy kielich dla koncelebransów lub szafarzy. Stawiany na środkowym korporale i przykrywany puryfikaterzem oraz palką."
+        },
+        ciborium: {
+          name: "Puszka (cyborium)",
+          w: 0.48,
+          d: 0.48,
+          hitH: 0.64,
+          baseY: 0.015,
+          radius: 0.3,
+          tip: "Złota puszka (cyborium) na komunikanty — stawiana równo na prawym korporale w trybie wielu kielichów i puszek."
+        },
+        missal: {
+          name: "Mszał na pulpicie",
+          w: 1.18,
+          d: 0.94,
+          hitH: 0.54,
+          baseY: 0.005,
+          radius: 0.76,
+          tip: "Mszał Rzymski na drewnianym pulpicie z kolorowymi wstążkami — stawiany po lewej stronie ołtarza (od strony księdza)."
+        },
+        mic: {
+          name: "Mikrofon ołtarzowy",
+          w: 0.44,
+          d: 0.44,
+          hitH: 0.85,
+          baseY: 0.005,
+          radius: 0.28,
+          tip: "Czarny mikrofon ołtarzowy na gęsie szyi — stoi na ołtarzu tuż obok prawej krawędzi pulpitu z Mszałem."
+        }
+      };
+
+      // Budowa wnętrza kościoła, posadzki prezbiterium, stołu ołtarzowego, świec i metalowego krzyża
+      function buildChurchAndAltar() {
+        const churchGroup = new THREE.Group();
+        churchGroup.position.set(0, -1.65, 0);
+        scene.add(churchGroup);
+
+        // Posadzka nawy z 3 okrągłymi rozetami w alejce głównej (jak na zdjęciu)
+        const floorMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(24, 34),
+          new THREE.MeshStandardMaterial({ map: naveFloorTex, roughness: 0.62 })
+        );
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.set(0, 0, -10.5);
+        floorMesh.receiveShadow = true;
+        churchGroup.add(floorMesh);
+
+        // Wyspa jasnej posadzki prezbiterium z różowo-marmurową obwódką tylko pod i za ołtarzem (zamiast czarnej dziury)
+        const presbyteryFloorMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(24, 0.08, 10.6),
+          new THREE.MeshStandardMaterial({ map: presbyteryFloorTex, roughness: 0.56 })
+        );
+        presbyteryFloorMesh.position.set(0, 0.04, 1.3);
+        presbyteryFloorMesh.receiveShadow = true;
+        churchGroup.add(presbyteryFloorMesh);
+
+        // Kamienna krawędź stopnia prezbiterium tuż przed ołtarzem (nie zasłania rozety w nawie)
+        const stepEdgeMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(24, 0.08, 0.28),
+          new THREE.MeshStandardMaterial({ color: 0xd9c3b0, roughness: 0.52 })
+        );
+        stepEdgeMesh.position.set(0, 0.04, -4.0);
+        stepEdgeMesh.receiveShadow = true;
+        churchGroup.add(stepEdgeMesh);
+
+        const beigeWallMat = new THREE.MeshStandardMaterial({ color: 0xd9c8b4, roughness: 0.82 });
+        const warmPlasterMat = new THREE.MeshStandardMaterial({ color: 0xc8a992, roughness: 0.85 });
+        const oakMat = new THREE.MeshStandardMaterial({ color: 0x9e7d58, roughness: 0.65 });
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 0.5), beigeWallMat);
+        backWall.position.set(0, 6.5, -24.5);
+        churchGroup.add(backWall);
+
+        for (const sx of [-1, 1]) {
+          const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 13, 32), beigeWallMat);
+          sideWall.position.set(sx * 12, 6.5, -10);
+          churchGroup.add(sideWall);
+
+          const lowerSide = new THREE.Mesh(new THREE.BoxGeometry(0.15, 4.1, 32), warmPlasterMat);
+          lowerSide.position.set(sx * 11.72, 2.05, -10);
+          churchGroup.add(lowerSide);
+        }
+
+        const lowerBack = new THREE.Mesh(new THREE.BoxGeometry(23.5, 4.1, 0.2), warmPlasterMat);
+        lowerBack.position.set(0, 2.05, -24.2);
+        churchGroup.add(lowerBack);
+
+        // Balkon chóru
+        const balconyDeck = new THREE.Mesh(new THREE.BoxGeometry(23.6, 0.55, 6.2), beigeWallMat);
+        balconyDeck.position.set(0, 4.35, -21.4);
+        churchGroup.add(balconyDeck);
+
+        const balconyRail = new THREE.Mesh(
+          new THREE.BoxGeometry(23.6, 0.95, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0x6f5946, roughness: 0.45, transparent: true, opacity: 0.82 })
+        );
+        balconyRail.position.set(0, 5.1, -18.4);
+        churchGroup.add(balconyRail);
+
+        const colGeo = new THREE.CylinderGeometry(0.32, 0.34, 4.2, 20);
+        const colMat = new THREE.MeshStandardMaterial({ color: 0xb5a696, roughness: 0.7 });
+        for (const cx of [-4.2, 4.2]) {
+          const col = new THREE.Mesh(colGeo, colMat);
+          col.position.set(cx, 2.1, -18.7);
+          churchGroup.add(col);
+        }
+
+        // Witraże za organami
+        const glassMat = new THREE.MeshStandardMaterial({
+          map: stainedGlassTex,
+          emissive: new THREE.Color(0x2d8bb8),
+          emissiveMap: stainedGlassTex,
+          emissiveIntensity: 0.55,
+          roughness: 0.25
+        });
+        for (const wx of [-2.25, 2.25]) {
+          const win = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 5.8), glassMat);
+          win.position.set(wx, 8.2, -24.18);
+          churchGroup.add(win);
+        }
+
+        // Prospekt organowy
+        const pipeMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 0.82, roughness: 0.26 });
+        function addPipeCluster(cx, cy, cz, count, baseH, stepH) {
+          const grp = new THREE.Group();
+          const mid = (count - 1) * 0.5;
+          for (let i = 0; i < count; i++) {
+            const dist = Math.abs(i - mid);
+            const h = Math.max(0.7, baseH - dist * stepH);
+            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, h, 12), pipeMat);
+            pipe.position.set((i - mid) * 0.14, 0, 0);
+            grp.add(pipe);
+          }
+          grp.position.set(cx, cy, cz);
+          churchGroup.add(grp);
+        }
+        addPipeCluster(0, 8.8, -23.75, 13, 3.8, 0.26);
+        addPipeCluster(-4.8, 8.1, -23.85, 9, 2.2, 0.18);
+        addPipeCluster(4.8, 8.1, -23.85, 9, 2.2, 0.18);
+
+        // Konfesjonały i schody na chór
+        for (const kx of [-2.35, 2.35]) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.55, 0.9), oakMat);
+          box.position.set(kx, 1.28, -23.6);
+          churchGroup.add(box);
+        }
+        const stairRamp = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.3, 6.2), oakMat);
+        stairRamp.position.set(9.4, 2.35, -20.8);
+        stairRamp.rotation.x = 0.62;
+        churchGroup.add(stairRamp);
+
+        // Odwrócone ławki w nawie — siedziska i oparcia zwrócone przodem do prezbiterium, z szerokim przejściem pośrodku
+        const seatGeo = new THREE.BoxGeometry(3.15, 0.1, 0.54);
+        const backGeo = new THREE.BoxGeometry(3.15, 0.66, 0.1);
+        const legGeo = new THREE.BoxGeometry(0.14, 0.52, 0.54);
+        const kneelerGeo = new THREE.BoxGeometry(3.05, 0.08, 0.22);
+
+        for (let r = 0; r < 4; r++) {
+          const rz = -9.6 - r * 2.15;
+          for (const sideX of [-6.95, -3.45, 3.45, 6.95]) {
+            const pew = new THREE.Group();
+            const seat = new THREE.Mesh(seatGeo, oakMat);
+            seat.position.set(0, 0.48, 0);
+            seat.castShadow = true;
+            seat.receiveShadow = true;
+
+            const back = new THREE.Mesh(backGeo, oakMat);
+            back.position.set(0, 0.78, -0.23);
+            back.castShadow = true;
+
+            const kneeler = new THREE.Mesh(kneelerGeo, oakMat);
+            kneeler.position.set(0, 0.16, 0.34);
+
+            const legL = new THREE.Mesh(legGeo, oakMat);
+            legL.position.set(-1.42, 0.26, 0);
+            const legR = new THREE.Mesh(legGeo, oakMat);
+            legR.position.set(1.42, 0.26, 0);
+
+            pew.add(seat, back, kneeler, legL, legR);
+            pew.position.set(sideX, 0, rz);
+            churchGroup.add(pew);
+          }
+        }
+
+        // Stół ołtarzowy 3D
+        const altarGroup = new THREE.Group();
+        scene.add(altarGroup);
+
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.64 });
+        const altarPedestal = new THREE.Mesh(
+          new THREE.BoxGeometry(TABLE_W - 0.55, 1.52, TABLE_D - 0.65),
+          baseMat
+        );
+        altarPedestal.position.set(0, -0.88, 0);
+        altarPedestal.receiveShadow = true;
+        altarGroup.add(altarPedestal);
+
+        const goldTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(TABLE_W + 0.14, 0.11, TABLE_D + 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x9b752c, metalness: 0.68, roughness: 0.35 })
+        );
+        goldTrim.position.set(0, -0.075, 0);
+        altarGroup.add(goldTrim);
+
+        // Zwisające fałdy obrusa po wszystkich 4 bokach
+        const dropMat = new THREE.MeshStandardMaterial({ color: 0xe2d5bc, roughness: 0.82 });
+        const dropFront = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.04, 0.32, 0.04), dropMat);
+        dropFront.position.set(0, -0.16, TABLE_HALF_D + 0.01);
+        const dropBack = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.04, 0.32, 0.04), dropMat);
+        dropBack.position.set(0, -0.16, -TABLE_HALF_D - 0.01);
+        const dropLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, TABLE_D + 0.04), dropMat);
+        dropLeft.position.set(-TABLE_HALF_W - 0.01, -0.16, 0);
+        const dropRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, TABLE_D + 0.04), dropMat);
+        dropRight.position.set(TABLE_HALF_W + 0.01, -0.16, 0);
+        altarGroup.add(dropFront, dropBack, dropLeft, dropRight);
+
+        // Główny blat obrusa
+        const topCloth = new THREE.Mesh(
+          new THREE.BoxGeometry(TABLE_W, 0.03, TABLE_D),
+          new THREE.MeshStandardMaterial({ map: altarClothTex, roughness: 0.85, metalness: 0.02 })
+        );
+        topCloth.position.set(0, -0.015, 0);
+        topCloth.receiveShadow = true;
+        altarGroup.add(topCloth);
+
+        // Dwie grube świece ołtarzowe obok siebie w prawym górnym rogu (lustrzane odbicie zdjęcia z nawy)
+        const glassShieldMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.1,
+          metalness: 0.05
+        });
+        const waxMat = new THREE.MeshStandardMaterial({ map: candleTex, roughness: 0.55 });
+
+        for (const cx of [TABLE_HALF_W - 1.38, TABLE_HALF_W - 0.72]) {
+          const cz = -TABLE_HALF_D + 0.52;
+          const candleGrp = new THREE.Group();
+
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 0.11, 24), goldMat);
+          foot.position.y = 0.055;
+          foot.castShadow = true;
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.12, 20), goldMat);
+          stem.position.y = 0.16;
+
+          const bobeche = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.04, 24), goldMat);
+          bobeche.position.y = 0.23;
+
+          const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.68, 24), waxMat);
+          wax.position.y = 0.59;
+          wax.castShadow = true;
+
+          const flame = new THREE.Mesh(
+            new THREE.SphereGeometry(0.038, 12, 12),
+            new THREE.MeshBasicMaterial({ color: 0xffd269 })
+          );
+          flame.scale.y = 1.85;
+          flame.position.y = 0.99;
+
+          const glassShield = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.165, 0.145, 0.34, 24, 1, true),
+            glassShieldMat
+          );
+          glassShield.position.y = 1.06;
+
+          candleGrp.add(foot, stem, bobeche, wax, flame, glassShield);
+          candleGrp.position.set(cx, 0, cz);
+          altarGroup.add(candleGrp);
+        }
+
+        // Wysoki, w całości metalowy krzyż procesyjny na stopniowanej podstawie przy lewym boku ołtarza
+        const procCrossGrp = new THREE.Group();
+        procCrossGrp.position.set(-TABLE_HALF_W - 0.68, -1.53, -0.35);
+        procCrossGrp.rotation.y = Math.PI * 0.08;
+
+        // 4-stopniowa metalowa baza
+        const stepSizes = [
+          { w: 0.78, h: 0.07, y: 0.035 },
+          { w: 0.64, h: 0.07, y: 0.105 },
+          { w: 0.5, h: 0.07, y: 0.175 },
+          { w: 0.34, h: 0.08, y: 0.25 }
+        ];
+        for (const st of stepSizes) {
+          const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(st.w, st.h, st.w), brassCrossMat);
+          stepMesh.position.y = st.y;
+          stepMesh.castShadow = true;
+          stepMesh.receiveShadow = true;
+          procCrossGrp.add(stepMesh);
+        }
+
+        // Metalowy drzewiec
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 2.35, 18), brassCrossMat);
+        shaft.position.y = 1.46;
+        shaft.castShadow = true;
+        procCrossGrp.add(shaft);
+
+        const collarNode = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 14), brassCrossMat);
+        collarNode.position.y = 2.58;
+        procCrossGrp.add(collarNode);
+
+        // Ramiona krzyża
+        const crossVert = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.98, 0.045), brassCrossMat);
+        crossVert.position.y = 3.08;
+        crossVert.castShadow = true;
+
+        const crossHorz = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.075, 0.045), brassCrossMat);
+        crossHorz.position.y = 3.24;
+        crossHorz.castShadow = true;
+        procCrossGrp.add(crossVert, crossHorz);
+
+        // Trójlistne zakończenia ramion krzyża
+        const trefoilTips = [
+          [0, 3.57],
+          [0, 2.6],
+          [-0.32, 3.24],
+          [0.32, 3.24]
+        ];
+        for (const [tx, ty] of trefoilTips) {
+          const bud = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.048, 16), brassCrossMat);
+          bud.rotation.x = Math.PI / 2;
+          bud.position.set(tx, ty, 0);
+          procCrossGrp.add(bud);
+        }
+
+        // Metalowa pasyjka Chrystusa (skierowana w stronę nawy i wiernych, tak jak na zdjęciu)
+        const corpusGrp = new THREE.Group();
+        corpusGrp.position.set(0, 3.16, -0.045);
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.24, 14), goldMat);
+        torso.position.y = 0.02;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), goldMat);
+        head.position.set(0, 0.17, -0.01);
+        const arms = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.46, 12), goldMat);
+        arms.rotation.z = Math.PI / 2;
+        arms.position.y = 0.09;
+        const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.016, 0.24, 12), goldMat);
+        legs.position.y = -0.2;
+
+        corpusGrp.add(torso, head, arms, legs);
+        procCrossGrp.add(corpusGrp);
+
+        scene.add(procCrossGrp);
+      }
+
+      buildChurchAndAltar();
+
+      // Tworzenie siatki 3D dla każdego elementu na ołtarzu
+      function createItemMesh(type) {
+        const group = new THREE.Group();
+        const meta = TYPE_META[type];
+
+        if (type === "corporal") {
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(meta.w, 0.012, meta.d),
+            new THREE.MeshStandardMaterial({ map: corporalTex, roughness: 0.85, metalness: 0.02 })
+          );
+          mesh.position.y = 0.006;
+          mesh.receiveShadow = true;
+          mesh.castShadow = true;
+          group.add(mesh);
+        } else if (type === "purificator") {
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(meta.w, 0.024, meta.d),
+            new THREE.MeshStandardMaterial({ map: purificatorTex, roughness: 0.85, metalness: 0.02 })
+          );
+          mesh.position.y = 0.012;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        } else if (type === "pall") {
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(meta.w, 0.034, meta.d),
+            new THREE.MeshStandardMaterial({ map: pallTex, roughness: 0.78, metalness: 0.05 })
+          );
+          mesh.position.y = 0.017;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          group.add(mesh);
+        } else if (type === "paten") {
+          const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.23, 0.038, 36), patenGoldMat);
+          plate.position.y = 0.019;
+          plate.castShadow = true;
+          plate.receiveShadow = true;
+          group.add(plate);
+
+          const outerRim = new THREE.Mesh(new THREE.TorusGeometry(0.268, 0.014, 14, 36), patenRimMat);
+          outerRim.rotation.x = Math.PI / 2;
+          outerRim.position.y = 0.036;
+          group.add(outerRim);
+
+          const hostRim = new THREE.Mesh(new THREE.RingGeometry(0.148, 0.165, 32), patenRimMat);
+          hostRim.rotation.x = -Math.PI / 2;
+          hostRim.position.y = 0.04;
+          group.add(hostRim);
+
+          const host = new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.148, 0.014, 28), hostMat);
+          host.position.y = 0.043;
+          host.castShadow = true;
+          group.add(host);
+        } else if (type === "chalice_main" || type === "chalice_extra") {
+          const sc = type === "chalice_extra" ? 0.92 : 1.0;
+
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * sc, 0.17 * sc, 0.045 * sc, 28), goldMat);
+          foot.position.y = 0.0225 * sc;
+          foot.castShadow = true;
+          foot.receiveShadow = true;
+          group.add(foot);
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * sc, 0.038 * sc, 0.34 * sc, 20), goldMat);
+          stem.position.y = 0.21 * sc;
+          stem.castShadow = true;
+          group.add(stem);
+
+          const node = new THREE.Mesh(new THREE.SphereGeometry(0.055 * sc, 20, 16), goldMat);
+          node.position.y = 0.21 * sc;
+          node.castShadow = true;
+          group.add(node);
+
+          const cupMat = goldMat.clone();
+          cupMat.side = THREE.DoubleSide;
+          const cup = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.185 * sc, 0.06 * sc, 0.22 * sc, 32, 1, true),
+            cupMat
+          );
+          cup.position.y = 0.47 * sc;
+          cup.castShadow = true;
+          group.add(cup);
+
+          const cupBottom = new THREE.Mesh(new THREE.CircleGeometry(0.06 * sc, 24), goldMat);
+          cupBottom.rotation.x = -Math.PI / 2;
+          cupBottom.position.y = 0.365 * sc;
+          group.add(cupBottom);
+
+          const wine = new THREE.Mesh(new THREE.CircleGeometry(0.155 * sc, 28), wineMat);
+          wine.rotation.x = -Math.PI / 2;
+          wine.position.y = 0.52 * sc;
+          group.add(wine);
+        } else if (type === "ciborium") {
+          const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * scFactor(), 0.145, 0.042, 26), goldMat);
+          foot.position.y = 0.021;
+          foot.castShadow = true;
+          foot.receiveShadow = true;
+          group.add(foot);
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.22, 20), goldMat);
+          stem.position.y = 0.15;
+          stem.castShadow = true;
+          group.add(stem);
+
+          const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.115, 0.17, 30), goldMat);
+          bowl.position.y = 0.34;
+          bowl.castShadow = true;
+          bowl.receiveShadow = true;
+          group.add(bowl);
+
+          const lid = new THREE.Mesh(
+            new THREE.SphereGeometry(0.17, 30, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+            goldMat
+          );
+          lid.scale.y = 0.55;
+          lid.position.y = 0.425;
+          lid.castShadow = true;
+          group.add(lid);
+
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.075, 0.016), goldMat);
+          crossV.position.y = 0.545;
+          const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.016, 0.016), goldMat);
+          crossH.position.y = 0.555;
+          group.add(crossV, crossH);
+        } else if (type === "missal") {
+          // Powiększony drewniany pulpit pod Mszał Rzymski (1.35x)
+          const deskWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c4322, roughness: 0.58 });
+          const ms = 1.35;
+
+          const baseFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84 * ms, 0.04 * ms, 0.66 * ms), deskWoodMat);
+          baseFrame.position.y = 0.02 * ms;
+          baseFrame.castShadow = true;
+          baseFrame.receiveShadow = true;
+          group.add(baseFrame);
+
+          const lipFront = new THREE.Mesh(new THREE.BoxGeometry(0.84 * ms, 0.07 * ms, 0.04 * ms), deskWoodMat);
+          lipFront.position.set(0, 0.055 * ms, 0.31 * ms);
+          lipFront.castShadow = true;
+          group.add(lipFront);
+
+          // Złoty krzyżyk / emblem IHS na przedniej listwie pulpitu
+          const ihsPlate = new THREE.Mesh(new THREE.BoxGeometry(0.16 * ms, 0.04 * ms, 0.01 * ms), goldMat);
+          ihsPlate.position.set(0, 0.055 * ms, 0.332 * ms);
+          group.add(ihsPlate);
+
+          const slopedBoard = new THREE.Group();
+          slopedBoard.position.set(0, 0.16 * ms, -0.02 * ms);
+          slopedBoard.rotation.x = 0.34;
+
+          const board = new THREE.Mesh(new THREE.BoxGeometry(0.82 * ms, 0.032 * ms, 0.62 * ms), deskWoodMat);
+          board.castShadow = true;
+          slopedBoard.add(board);
+
+          // Czerwona oprawa Mszału Rzymskiego
+          const cover = new THREE.Mesh(
+            new THREE.BoxGeometry(0.74 * ms, 0.036 * ms, 0.54 * ms),
+            new THREE.MeshStandardMaterial({ color: 0x8f221d, roughness: 0.52 })
+          );
+          cover.position.y = 0.03 * ms;
+          cover.castShadow = true;
+          slopedBoard.add(cover);
+
+          // Otwarte karty Mszału
+          const pages = new THREE.Mesh(
+            new THREE.BoxGeometry(0.7 * ms, 0.045 * ms, 0.5 * ms),
+            new THREE.MeshStandardMaterial({ map: missalPageTex, roughness: 0.8 })
+          );
+          pages.position.y = 0.055 * ms;
+          pages.castShadow = true;
+          slopedBoard.add(pages);
+
+          // Kolorowe wstążki wystające u dołu Mszału
+          const ribbonColors = [0xd93829, 0x2e8b57, 0x6b3fa0, 0xf2e8cf, 0xd8a832];
+          ribbonColors.forEach((col, idx) => {
+            const rib = new THREE.Mesh(
+              new THREE.BoxGeometry(0.022 * ms, 0.008 * ms, 0.16 * ms),
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 })
+            );
+            rib.position.set((-0.14 + idx * 0.07) * ms, 0.045 * ms, 0.3 * ms);
+            rib.rotation.x = 0.25;
+            slopedBoard.add(rib);
+          });
+
+          group.add(slopedBoard);
+        } else if (type === "mic") {
+          // Powiększony czarny mikrofon ołtarzowy na gęsie szyi (1.35x)
+          const blackMetalMat = new THREE.MeshStandardMaterial({
+            color: 0x1d1e22,
+            metalness: 0.65,
+            roughness: 0.32
+          });
+          const ms = 1.35;
+
+          const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * ms, 0.15 * ms, 0.04 * ms, 28), blackMetalMat);
+          baseDisc.position.y = 0.02 * ms;
+          baseDisc.castShadow = true;
+          baseDisc.receiveShadow = true;
+          group.add(baseDisc);
+
+          const lowerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015 * ms, 0.02 * ms, 0.28 * ms, 14), blackMetalMat);
+          lowerStem.position.set(0, 0.16 * ms, 0);
+          lowerStem.castShadow = true;
+          group.add(lowerStem);
+
+          // Gęsia szyja pochylona lekko w stronę Mszału (w lewo)
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * ms, 0.014 * ms, 0.38 * ms, 14), blackMetalMat);
+          neck.position.set(-0.08 * ms, 0.44 * ms, 0.04 * ms);
+          neck.rotation.z = 0.42;
+          neck.rotation.x = 0.2;
+          neck.castShadow = true;
+          group.add(neck);
+
+          const capsule = new THREE.Mesh(new THREE.SphereGeometry(0.026 * ms, 16, 14), blackMetalMat);
+          capsule.scale.set(0.95, 1.45, 0.95);
+          capsule.position.set(-0.16 * ms, 0.61 * ms, 0.08 * ms);
+          capsule.rotation.z = 0.42;
+          capsule.castShadow = true;
+          group.add(capsule);
+        }
+
+        const ringGeo = new THREE.RingGeometry(meta.radius * 0.84, meta.radius * 0.98, 40);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x57c287,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.008;
+        ring.name = "selectionRing";
+        group.add(ring);
+
+        const hitbox = new THREE.Mesh(
+          new THREE.BoxGeometry(meta.w + 0.08, meta.hitH, meta.d + 0.08),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hitbox.position.y = meta.hitH * 0.5;
+        hitbox.name = "hitbox";
+        group.add(hitbox);
+
+        return { group, hitbox };
+      }
+
+      function scFactor() {
+        return 0.095;
+      }
+
+      const state = {
+        liturgicalMode: "single", // "single" | "multi"
+        cameraMode: "perspective", // "perspective" | "top"
+        items: [],
+        selectedId: null,
+        draggingId: null,
+        hoverId: null,
+        dragOffset: { x: 0, z: 0 },
+        idCounter: 1
+      };
+
+      function syncItemMesh(item) {
+        const meta = TYPE_META[item.type];
+        let yOffset = TABLE_TOP_Y + meta.baseY;
+
+        if (item.mountedOnId) {
+          const hostChalice = state.items.find((i) => i.id === item.mountedOnId);
+          if (hostChalice) {
+            item.x = hostChalice.x;
+            item.z = hostChalice.z;
+            const chHeight = hostChalice.type === "chalice_extra" ? 0.545 : 0.59;
+            yOffset = item.type === "pall" ? chHeight + 0.025 : chHeight;
+          } else {
+            item.mountedOnId = null;
+          }
+        }
+
+        item.mesh.position.set(item.x, yOffset, item.z);
+        item.mesh.rotation.y = item.angle;
+
+        const ring = item.mesh.getObjectByName("selectionRing");
+        if (ring) {
+          if (item.id === state.selectedId) {
+            ring.material.color.setHex(0x57c287);
+            ring.material.opacity = 0.92;
+          } else if (item.id === state.hoverId) {
+            ring.material.color.setHex(0xf2d488);
+            ring.material.opacity = 0.65;
+          } else {
+            ring.material.opacity = 0.0;
+          }
+        }
+      }
+
+      function addItemInstance(type, x, z, angle = 0, mountedOnId = null) {
+        const meta = TYPE_META[type];
+        const { group, hitbox } = createItemMesh(type);
+        const id = "item_" + (state.idCounter++);
+
+        group.userData.itemId = id;
+        group.traverse((c) => {
+          c.userData.itemId = id;
+        });
+        scene.add(group);
+
+        const item = {
+          id,
+          type,
+          x,
+          z,
+          w: meta.w,
+          d: meta.d,
+          angle,
+          mountedOnId,
+          mesh: group,
+          hitbox
+        };
+        state.items.push(item);
+        syncItemMesh(item);
+        return item;
+      }
+
+      function clearAllItems() {
+        for (const item of state.items) {
+          scene.remove(item.mesh);
+        }
+        state.items = [];
+        state.selectedId = null;
+        state.draggingId = null;
+        state.hoverId = null;
+      }
+
+      // Wzorcowe rozstawienie na 100%
+      function applyTemplate(mode) {
+        clearAllItems();
+
+        if (mode === "single") {
+          // Mszał i mikrofon po lewej stronie ołtarza (od strony księdza)
+          addItemInstance("missal", -3.45, 0.38, 0);
+          addItemInstance("mic", -2.55, 0.25, 0);
+
+          // Główny zestaw pośrodku
+          addItemInstance("corporal", -0.22, 0.35, 0);
+          addItemInstance("paten", -0.22, 0.35, 0);
+          addItemInstance("pall", 1.24, -0.4, 0);
+          addItemInstance("purificator", 1.24, 0.45, 0);
+          addItemInstance("chalice_main", 1.98, 0.45, 0);
+        } else {
+          // Mszał i mikrofon po lewej stronie ołtarza (dopuszczalne miejsce przy lewej krawędzi)
+          addItemInstance("missal", -3.72, 0.45, 0);
+          addItemInstance("mic", -2.85, 0.32, 0);
+
+          // Lewy korporał: zestaw główny (jak na zdjęciu 3)
+          addItemInstance("corporal", -1.42, 0.42, 0);
+          addItemInstance("paten", -1.42, 0.42, 0);
+          addItemInstance("pall", -0.1, -0.32, 0);
+          addItemInstance("purificator", -0.1, 0.48, 0);
+          addItemInstance("chalice_main", 0.48, 0.48, 0);
+
+          // Środkowy korporał: 2 dodatkowe kielichy przykryte puryfikaterzem i palką
+          addItemInstance("corporal", 1.48, 0.42, 0);
+          const ch1 = addItemInstance("chalice_extra", 1.16, 0.44, 0);
+          addItemInstance("purificator", ch1.x, ch1.z, 0, ch1.id);
+          addItemInstance("pall", ch1.x, ch1.z, 0, ch1.id);
+
+          const ch2 = addItemInstance("chalice_extra", 1.84, 0.44, 0);
+          addItemInstance("purificator", ch2.x, ch2.z, 0, ch2.id);
+          addItemInstance("pall", ch2.x, ch2.z, 0, ch2.id);
+
+          // Prawy korporał: 3 puszki (cyboria) ustawione równo
+          addItemInstance("corporal", 3.68, 0.42, 0);
+          addItemInstance("ciborium", 3.12, 0.42, 0);
+          addItemInstance("ciborium", 3.68, 0.42, 0);
+          addItemInstance("ciborium", 4.24, 0.42, 0);
+        }
+
+        updateAllVisuals();
+      }
+
+      // Tryb wyzwania: na start w trybie wielokielichowym leżą tylko korporały i patena
+      function applyChallengeStart(mode) {
+        clearAllItems();
+
+        if (mode === "single") {
+          addItemInstance("missal", -3.45, 0.38, 0);
+          addItemInstance("mic", -2.55, 0.25, 0);
+          addItemInstance("corporal", -0.22, 0.35, 0);
+        } else {
+          addItemInstance("missal", -3.72, 0.45, 0);
+          addItemInstance("mic", -2.85, 0.32, 0);
+          addItemInstance("corporal", -1.42, 0.42, 0);
+          addItemInstance("paten", -1.42, 0.42, 0);
+          addItemInstance("corporal", 1.48, 0.42, 0);
+          addItemInstance("corporal", 3.68, 0.42, 0);
+        }
+
+        updateAllVisuals();
+      }
+
+      // Każdy element dodany z kredensu ląduje po prawej stronie ołtarza (w strefie przyniesienia)
+      function addFromKredens(type) {
+        const meta = TYPE_META[type];
+        const count = state.items.filter((i) => i.type === type).length;
+        const x = TABLE_HALF_W - 0.56 - (count % 2) * 0.44;
+        const z = -0.75 + ((count * 0.48) % 2.1);
+
+        const clampedX = Math.max(-TABLE_HALF_W + meta.w * 0.5, Math.min(TABLE_HALF_W - meta.w * 0.5, x));
+        const clampedZ = Math.max(-TABLE_HALF_D + meta.d * 0.5, Math.min(TABLE_HALF_D - meta.d * 0.5, z));
+
+        const item = addItemInstance(type, clampedX, clampedZ, 0);
+        state.selectedId = item.id;
+        updateAllVisuals();
+      }
+
+      function setLiturgicalMode(mode) {
+        state.liturgicalMode = mode;
+        document.getElementById("lit-single").classList.toggle("green-active", mode === "single");
+        document.getElementById("lit-multi").classList.toggle("green-active", mode === "multi");
+        document.getElementById("hud-mode").textContent =
+          mode === "single" ? "Jeden kielich" : "Kilka kielichów i puszek";
+
+        const rulesEl = document.getElementById("rules-summary");
+        if (mode === "single") {
+          rulesEl.innerHTML = `
+            <p>• <strong class="text-[#f4ede0]">Mszał i mikrofon:</strong> po lewej stronie ołtarza (od strony księdza).</p>
+            <p>• <strong class="text-[#f4ede0]">Korporał i patena:</strong> pośrodku stołu, czerwony krzyżyk przy dolnej krawędzi.</p>
+            <p>• <strong class="text-[#f4ede0]">Palka i puryfikaterz:</strong> palka przy prawym górnym rogu korporału, pionowy puryfikaterz pod palką.</p>
+            <p>• <strong class="text-[#f4ede0]">Kielich główny:</strong> po prawej stronie od puryfikaterza.</p>
+          `;
+          applyTemplate("single");
+        } else {
+          rulesEl.innerHTML = `
+            <p>• <strong class="text-[#f4ede0]">Mszał i mikrofon:</strong> przy lewym boku ołtarza (przed pierwszym korporałem).</p>
+            <p>• <strong class="text-[#f4ede0]">Lewy korporał:</strong> zestaw główny (patena, palka, pionowy puryfikaterz oraz kielich główny).</p>
+            <p>• <strong class="text-[#f4ede0]">Środkowy korporał:</strong> <strong class="text-[#f2d488]">2 dodatkowe kielichy</strong> z puryfikaterzami i palkami.</p>
+            <p>• <strong class="text-[#f4ede0]">Prawy korporał:</strong> <strong class="text-[#f2d488]">puszki (cyboria)</strong> ustawione równo (3–9 szt.).</p>
+          `;
+          applyChallengeStart("multi");
+        }
+      }
+
+      // Obrót kamery: przeciągnij puste miejsce; zoom: kółko myszy lub szczypnięcie dwoma palcami
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const orbit = { az: -0.008, el: 0.476, r: 9.9, tx: -0.35, ty: -0.18, tz: -1.05, drag: null, pinch: null };
+      const ptrs = new Map();
+      function applyOrbit() {
+        const ce = Math.cos(orbit.el);
+        camera.position.set(
+          orbit.tx + orbit.r * ce * Math.sin(orbit.az),
+          orbit.ty + orbit.r * Math.sin(orbit.el),
+          orbit.tz + orbit.r * ce * Math.cos(orbit.az)
+        );
+        camera.up.set(0, 1, 0);
+        camera.lookAt(orbit.tx, orbit.ty, orbit.tz);
+      }
+      function resetOrbit() {
+        orbit.az = -0.008; orbit.el = 0.476; orbit.r = 9.9;
+        applyOrbit();
+      }
+      function pinchDist() {
+        const a = [...ptrs.values()];
+        return a.length < 2 ? 1 : Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+      }
+      const cv = renderer.domElement;
+      cv.addEventListener("pointerdown", (e) => {
+        ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (state.cameraMode !== "perspective" || state.draggingId) return;
+        if (ptrs.size === 2) { orbit.drag = null; orbit.pinch = pinchDist(); return; }
+        if (e.button !== 2) {
+          orbit.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+      cv.addEventListener("pointermove", (e) => {
+        const p = ptrs.get(e.pointerId);
+        if (p) { p.x = e.clientX; p.y = e.clientY; }
+        if (state.cameraMode !== "perspective" || state.draggingId) return;
+        if (ptrs.size === 2 && orbit.pinch) {
+          const d = pinchDist();
+          orbit.r = clamp((orbit.r * orbit.pinch) / d, 4.5, 15);
+          orbit.pinch = d;
+          applyOrbit();
+          return;
+        }
+        if (orbit.drag && orbit.drag.id === e.pointerId) {
+          orbit.az = clamp(orbit.az - (e.clientX - orbit.drag.x) * 0.006, -1.2, 1.2);
+          orbit.el = clamp(orbit.el + (e.clientY - orbit.drag.y) * 0.005, 0.2, 1.3);
+          orbit.drag.x = e.clientX;
+          orbit.drag.y = e.clientY;
+          applyOrbit();
+        }
+      });
+      const orbitEnd = (e) => {
+        ptrs.delete(e.pointerId);
+        if (orbit.drag && orbit.drag.id === e.pointerId) orbit.drag = null;
+        if (ptrs.size < 2) orbit.pinch = null;
+      };
+      cv.addEventListener("pointerup", orbitEnd);
+      cv.addEventListener("pointercancel", orbitEnd);
+      cv.addEventListener("wheel", (e) => {
+        if (state.cameraMode !== "perspective") return;
+        e.preventDefault();
+        orbit.r = clamp(orbit.r * (1 + Math.sign(e.deltaY) * 0.08), 4.5, 15);
+        applyOrbit();
+      }, { passive: false });
+
+      function setCameraMode(mode) {
+        state.cameraMode = mode;
+        document.getElementById("cam-persp").classList.toggle("active", mode === "perspective");
+        document.getElementById("cam-top").classList.toggle("active", mode === "top");
+
+        if (mode === "perspective") {
+          resetOrbit();
+          document.getElementById("hud-cam").textContent = "Perspektywa LSO (widok na nawę)";
+        } else {
+          camera.position.set(-0.35, 12.2, 0.05);
+          camera.up.set(0, 0, -1);
+          camera.lookAt(-0.35, 0, 0);
+          document.getElementById("hud-cam").textContent = "Widok z góry (od księdza)";
+        }
+      }
+
+      // Raycasting i przeciąganie po blacie
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TABLE_TOP_Y);
+
+      function updatePointerNDC(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function intersectTablePlane(clientX, clientY) {
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const pt = new THREE.Vector3();
+        return raycaster.ray.intersectPlane(tablePlane, pt) ? pt : null;
+      }
+
+      function pickItemAtPointer(clientX, clientY) {
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const priority = {
+          pall: 1,
+          purificator: 2,
+          chalice_main: 3,
+          chalice_extra: 3,
+          ciborium: 3,
+          paten: 4,
+          missal: 4,
+          mic: 4,
+          corporal: 5
+        };
+
+        const hitboxes = [...state.items]
+          .sort((a, b) => (priority[a.type] || 6) - (priority[b.type] || 6))
+          .map((i) => i.hitbox);
+
+        const hits = raycaster.intersectObjects(hitboxes, false);
+        if (hits.length > 0) {
+          const id = hits[0].object.userData.itemId;
+          return state.items.find((i) => i.id === id) || null;
+        }
+        return null;
+      }
+
+      // Nakładanie puryfikaterza / palki na kielich po upuszczeniu nad kielichem
+      function tryMountOnChalice(item) {
+        if (item.type !== "purificator" && item.type !== "pall") return;
+        const chalices = state.items.filter(
+          (c) => c.type === "chalice_main" || c.type === "chalice_extra"
+        );
+        let nearest = null;
+        let bestDist = 0.42;
+        for (const ch of chalices) {
+          const d = Math.hypot(item.x - ch.x, item.z - ch.z);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = ch;
+          }
+        }
+        if (nearest) {
+          item.mountedOnId = nearest.id;
+          item.angle = 0;
+        }
+      }
+
+      // Ocena poprawności rozłożenia 0-100%
+      function evaluateSetup() {
+        const checks = [];
+        let score = 0;
+
+        const corporals = [...state.items.filter((i) => i.type === "corporal")].sort(
+          (a, b) => a.x - b.x
+        );
+        const patens = state.items.filter((i) => i.type === "paten");
+        const mainChalices = state.items.filter((i) => i.type === "chalice_main");
+        const extraChalices = state.items.filter((i) => i.type === "chalice_extra");
+        const ciboria = state.items.filter((i) => i.type === "ciborium");
+        const purificators = state.items.filter((i) => i.type === "purificator");
+        const palls = state.items.filter((i) => i.type === "pall");
+        const missals = state.items.filter((i) => i.type === "missal");
+        const mics = state.items.filter((i) => i.type === "mic");
+
+        function isVertical(item) {
+          const a = Math.abs(Math.sin(item.angle));
+          return a < 0.35;
+        }
+
+        function isInsideCorporal(item, corp, margin = 0.56) {
+          if (!corp) return false;
+          return (
+            Math.abs(item.x - corp.x) <= corp.w * margin &&
+            Math.abs(item.z - corp.z) <= corp.d * margin
+          );
+        }
+
+        const leftmostCorpX = corporals.length > 0 ? corporals[0].x - corporals[0].w * 0.48 : -1.2;
+
+        // Ocena Mszału i mikrofonu po lewej stronie ołtarza (10 pkt w obu trybach)
+        const missalOk = missals.some((m) => m.x <= leftmostCorpX - 0.15 && m.x >= -TABLE_HALF_W + 0.35);
+        const micOk = mics.some((m) => m.x <= leftmostCorpX + 0.12 && m.x >= -TABLE_HALF_W + 0.25);
+
+        if (missalOk && micOk) {
+          score += 10;
+          checks.push({
+            cls: "ok",
+            text: "Mszał na pulpicie oraz mikrofon stoją poprawnie przy lewym boku ołtarza."
+          });
+        } else {
+          checks.push({
+            cls: "warn",
+            text: "Ustaw Mszał na pulpicie i mikrofon przy lewym boku ołtarza."
+          });
+        }
+
+        if (state.liturgicalMode === "single") {
+          const mainCorp = corporals[0] || null;
+
+          // 1. Korporał (20 pkt) — dopuszcza wygodne przysunięcie bliżej brzegu od strony księdza/ministranta
+          if (mainCorp && Math.abs(mainCorp.x) < 1.35 && mainCorp.z > -0.85 && mainCorp.z <= TABLE_HALF_D - mainCorp.d * 0.42) {
+            score += 20;
+            checks.push({ cls: "ok", text: "Rozłożono główny korporał (3×3) na ołtarzu (od strony księdza)." });
+          } else {
+            checks.push({ cls: "err", text: "Rozłóż korporał (3×3) pośrodku szerokości stołu ołtarzowego." });
+          }
+
+          // 2. Patena na środku korporału (20 pkt)
+          const patenOk =
+            mainCorp &&
+            patens.some(
+              (p) => Math.hypot(p.x - mainCorp.x, p.z - mainCorp.z) < 0.42
+            );
+          if (patenOk) {
+            score += 20;
+            checks.push({ cls: "ok", text: "Patena leży na środku korporału." });
+          } else {
+            checks.push({ cls: "warn", text: "Połóż patenę z hostią na środku korporału." });
+          }
+
+          // 3. Palka przy prawym górnym rogu korporału (20 pkt)
+          const pallOk =
+            mainCorp &&
+            palls.some(
+              (p) =>
+                !p.mountedOnId &&
+                p.x > mainCorp.x + mainCorp.w * 0.42 &&
+                p.x < mainCorp.x + mainCorp.w * 1.1 &&
+                p.z < mainCorp.z + 0.12
+            );
+          if (pallOk) {
+            score += 20;
+            checks.push({ cls: "ok", text: "Palka leży przy prawym górnym rogu korporału." });
+          } else {
+            checks.push({
+              cls: "warn",
+              text: "Połóż palkę po prawej stronie przy prawym górnym rogu korporału."
+            });
+          }
+
+          // 4. Wąski pionowy puryfikaterz pod palką przy prawym boku korporału (15 pkt)
+          const purOk =
+            mainCorp &&
+            purificators.some(
+              (p) =>
+                !p.mountedOnId &&
+                isVertical(p) &&
+                p.x > mainCorp.x + mainCorp.w * 0.42 &&
+                p.x < mainCorp.x + mainCorp.w * 1.15 &&
+                p.z > mainCorp.z - 0.35
+            );
+          if (purOk) {
+            score += 15;
+            checks.push({
+              cls: "ok",
+              text: "Wąski puryfikaterz ułożony pionowo (dłuższym bokiem przy korporale) pod palką."
+            });
+          } else {
+            checks.push({
+              cls: "warn",
+              text: "Ułóż wąski puryfikaterz pionowo (dłuższym bokiem wzdłuż prawej krawędzi korporału) pod palką."
+            });
+          }
+
+          // 5. Kielich główny po prawej stronie puryfikaterza (15 pkt)
+          const chaliceOk =
+            mainCorp &&
+            mainChalices.some(
+              (ch) =>
+                ch.x > mainCorp.x + mainCorp.w * 0.65 &&
+                ch.x < TABLE_HALF_W - 0.35
+            );
+          if (chaliceOk) {
+            score += 15;
+            checks.push({ cls: "ok", text: "Kielich główny stoi poprawnie po prawej stronie puryfikaterza." });
+          } else {
+            checks.push({
+              cls: "warn",
+              text: "Postaw kielich główny po prawej stronie od pionowego puryfikaterza."
+            });
+          }
+        } else {
+          // Tryb: Kilka kielichów i puszek (wzorzec ze zdjęcia 3)
+          const leftCorp = corporals[0] || null;
+          const midCorp = corporals[1] || null;
+          const rightCorp = corporals[2] || null;
+
+          // 1. Trzy korporały (20 pkt)
+          if (corporals.length >= 3) {
+            score += 20;
+            checks.push({
+              cls: "ok",
+              text: "Rozłożono trzy korporały (lewy: główny zestaw, środkowy: dodatkowe kielichy, prawy: puszki)."
+            });
+          } else {
+            checks.push({
+              cls: "err",
+              text: `Rozłóż trzy korporały obok siebie (obecnie: ${corporals.length}/3).`
+            });
+          }
+
+          // 2. Lewy korporał: zestaw główny (25 pkt)
+          const leftPatenOk =
+            leftCorp && patens.some((p) => Math.hypot(p.x - leftCorp.x, p.z - leftCorp.z) < 0.45);
+          const leftChaliceOk =
+            leftCorp &&
+            mainChalices.some(
+              (ch) => ch.x > leftCorp.x + leftCorp.w * 0.45 && ch.x < (midCorp ? midCorp.x : 1.5)
+            );
+          const leftPurOk =
+            leftCorp &&
+            purificators.some(
+              (p) => !p.mountedOnId && isVertical(p) && p.x > leftCorp.x + leftCorp.w * 0.35
+            );
+          const leftPallOk =
+            leftCorp &&
+            palls.some((p) => !p.mountedOnId && p.x > leftCorp.x + leftCorp.w * 0.35);
+
+          let mainSetPts = 0;
+          if (leftPatenOk) mainSetPts += 7;
+          if (leftChaliceOk) mainSetPts += 7;
+          if (leftPurOk) mainSetPts += 6;
+          if (leftPallOk) mainSetPts += 5;
+          score += mainSetPts;
+          if (mainSetPts === 25) {
+            checks.push({
+              cls: "ok",
+              text: "Główny zestaw na lewym korporale (patena, palka, pionowy puryfikaterz i kielich główny) gotowy."
+            });
+          } else {
+            checks.push({
+              cls: "warn",
+              text: "Uzupełnij główny zestaw na lewym korporale (patena, palka, pionowy puryfikaterz i kielich główny)."
+            });
+          }
+
+          // 3. Środkowy korporał: 2 dodatkowe kielichy + puryfikaterze i palki (na czaszy lub obok na korporale) (25 pkt)
+          const extrasOnMid = midCorp
+            ? extraChalices.filter((ch) => isInsideCorporal(ch, midCorp, 0.62))
+            : [];
+
+          let coveredExtras = 0;
+          const usedPurIds = new Set();
+          const usedPallIds = new Set();
+
+          for (const ch of extrasOnMid) {
+            const purMatch = purificators.find(
+              (p) =>
+                !usedPurIds.has(p.id) &&
+                (p.mountedOnId === ch.id ||
+                  Math.hypot(p.x - ch.x, p.z - ch.z) < 0.85 ||
+                  isInsideCorporal(p, midCorp, 0.68))
+            );
+            const pallMatch = palls.find(
+              (p) =>
+                !usedPallIds.has(p.id) &&
+                (p.mountedOnId === ch.id ||
+                  Math.hypot(p.x - ch.x, p.z - ch.z) < 0.85 ||
+                  isInsideCorporal(p, midCorp, 0.68))
+            );
+
+            if (purMatch) usedPurIds.add(purMatch.id);
+            if (pallMatch) usedPallIds.add(pallMatch.id);
+            if (purMatch && pallMatch) coveredExtras++;
+          }
+
+          if (extrasOnMid.length >= 2 && coveredExtras >= 2) {
+            score += 25;
+            checks.push({
+              cls: "ok",
+              text: "Oba dodatkowe kielichy stoją na środkowym korporale wraz z puryfikaterzami i palkami."
+            });
+          } else {
+            score += Math.min(18, extrasOnMid.length * 6 + coveredExtras * 4);
+            checks.push({
+              cls: "warn",
+              text: `Dodatkowe kielichy na środkowym korporale: ${extrasOnMid.length}/2 • Zestaw (puryfikaterz + palka): ${coveredExtras}/2.`
+            });
+          }
+
+          // 4. Prawy korporał: 3 do 9 puszek (20 pkt)
+          const ciboriaOnRight = rightCorp
+            ? ciboria.filter((c) => isInsideCorporal(c, rightCorp, 0.6))
+            : [];
+
+          if (ciboriaOnRight.length >= 3) {
+            score += 20;
+            checks.push({
+              cls: "ok",
+              text: `Puszki (${ciboriaOnRight.length} szt.) stoją równo na prawym korporale.`
+            });
+          } else {
+            score += ciboriaOnRight.length * 6;
+            checks.push({
+              cls: "warn",
+              text: `Na prawym korporale stoi ${ciboriaOnRight.length} z 3 puszek.`
+            });
+          }
+        }
+
+        score = Math.max(0, Math.min(100, Math.round(score)));
+        const scoreNumEl = document.getElementById("score-num");
+        const scoreBarEl = document.getElementById("score-bar");
+        const scoreLabelEl = document.getElementById("score-label");
+
+        scoreNumEl.textContent = score + "%";
+        scoreBarEl.style.width = score + "%";
+
+        if (score === 100) {
+          scoreNumEl.style.color = "var(--ok)";
+          scoreBarEl.style.background = "var(--ok)";
+          scoreLabelEl.textContent = "🎉 Brawo! Ołtarz rozłożony wzorcowo";
+        } else if (score >= 65) {
+          scoreNumEl.style.color = "var(--warn)";
+          scoreBarEl.style.background = "var(--warn)";
+          scoreLabelEl.textContent = "Dobra droga — dopracuj ustawienie";
+        } else {
+          scoreNumEl.style.color = "var(--err)";
+          scoreBarEl.style.background = "var(--err)";
+          scoreLabelEl.textContent = "Ułóż brakujące elementy na ołtarzu";
+        }
+
+        const ul = document.getElementById("check-list");
+        ul.innerHTML = "";
+        checks.forEach((c) => {
+          const li = document.createElement("li");
+          const cls =
+            c.cls === "err"
+              ? "border-l-[#e56b5a] bg-[#e56b5a]/10 text-[#ffd4ce]"
+              : c.cls === "warn"
+                ? "border-l-[#ebb047] bg-[#ebb047]/10 text-[#ffe8ba]"
+                : "border-l-[#57c287] bg-white/[0.04] text-[#e7dfd1]";
+          li.className = `px-3 py-2 rounded-xl border-l-[3px] ${cls}`;
+          li.textContent = c.text;
+          ul.appendChild(li);
+        });
+      }
+
+      function updateSelectedPanel() {
+        const box = document.getElementById("selected-info");
+        const item = state.items.find((i) => i.id === state.selectedId);
+        if (!item) {
+          box.innerHTML =
+            "Kliknij i przeciągnij dowolny element na ołtarzu 3D. Puryfikaterz i palkę możesz przeciągnąć bezpośrednio na kielich, aby go nakryć.";
+          return;
+        }
+        const meta = TYPE_META[item.type];
+        const mountNote = item.mountedOnId
+          ? `<div class="mt-1 text-[#57c287] font-semibold">Nałożony bezpośrednio na czaszę kielicha.</div>`
+          : "";
+        box.innerHTML = `
+          <div class="text-sm font-bold text-[#f4ede0] mb-1">${meta.name}</div>
+          <div>${meta.tip}</div>
+          ${mountNote}
+        `;
+      }
+
+      function updateCursor() {
+        if (state.draggingId) {
+          renderer.domElement.style.cursor = "grabbing";
+        } else if (state.hoverId) {
+          renderer.domElement.style.cursor = "grab";
+        } else {
+          renderer.domElement.style.cursor = "default";
+        }
+      }
+
+      function updateAllVisuals() {
+        for (const item of state.items) {
+          syncItemMesh(item);
+        }
+        evaluateSetup();
+        updateSelectedPanel();
+        updateCursor();
+      }
+
+      // Obsługa przeciągania myszą i dotykiem
+      renderer.domElement.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.button === 2) return;
+          const picked = pickItemAtPointer(e.clientX, e.clientY);
+          if (picked) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Jeśli zdejmujemy palkę lub puryfikaterz z kielicha przez przeciągnięcie
+            if (picked.mountedOnId) {
+              picked.mountedOnId = null;
+            }
+
+            state.selectedId = picked.id;
+            state.draggingId = picked.id;
+            const pt = intersectTablePlane(e.clientX, e.clientY);
+            if (pt) {
+              state.dragOffset = { x: picked.x - pt.x, z: picked.z - pt.z };
+            }
+            try {
+              renderer.domElement.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          } else {
+            state.selectedId = null;
+          }
+          updateAllVisuals();
+        },
+        true
+      );
+
+      renderer.domElement.addEventListener("pointermove", (e) => {
+        if (state.draggingId) {
+          e.preventDefault();
+          const item = state.items.find((i) => i.id === state.draggingId);
+          const pt = intersectTablePlane(e.clientX, e.clientY);
+          if (item && pt) {
+            const nx = pt.x + state.dragOffset.x;
+            const nz = pt.z + state.dragOffset.z;
+            item.x = Math.max(-TABLE_HALF_W + item.w * 0.42, Math.min(TABLE_HALF_W - item.w * 0.42, nx));
+            item.z = Math.max(-TABLE_HALF_D + item.d * 0.42, Math.min(TABLE_HALF_D - item.d * 0.42, nz));
+            updateAllVisuals();
+          }
+          return;
+        }
+
+        const hover = pickItemAtPointer(e.clientX, e.clientY);
+        const nextHover = hover ? hover.id : null;
+        if (nextHover !== state.hoverId) {
+          state.hoverId = nextHover;
+          updateAllVisuals();
+        }
+      });
+
+      function endDrag(e) {
+        if (state.draggingId) {
+          const item = state.items.find((i) => i.id === state.draggingId);
+          if (item) {
+            tryMountOnChalice(item);
+          }
+          state.draggingId = null;
+          if (e && e.pointerId !== undefined) {
+            try {
+              renderer.domElement.releasePointerCapture(e.pointerId);
+            } catch (_) {}
+          }
+          updateAllVisuals();
+        }
+      }
+
+      renderer.domElement.addEventListener("pointerup", endDrag);
+      renderer.domElement.addEventListener("pointercancel", endDrag);
+
+      renderer.domElement.addEventListener("dblclick", (e) => {
+        const picked = pickItemAtPointer(e.clientX, e.clientY);
+        const target = picked || state.items.find((i) => i.id === state.selectedId);
+        if (target && !target.mountedOnId) {
+          state.selectedId = target.id;
+          target.angle = (target.angle + Math.PI / 2) % (Math.PI * 2);
+          updateAllVisuals();
+        }
+      });
+
+      // Przyciski UI
+      document.getElementById("lit-single").addEventListener("click", () => setLiturgicalMode("single"));
+      document.getElementById("lit-multi").addEventListener("click", () => setLiturgicalMode("multi"));
+
+      document.getElementById("cam-persp").addEventListener("click", () => setCameraMode("perspective"));
+      document.getElementById("cam-top").addEventListener("click", () => setCameraMode("top"));
+
+      document.getElementById("btn-empty").addEventListener("click", () => {
+        applyChallengeStart(state.liturgicalMode);
+      });
+
+      document.getElementById("btn-template").addEventListener("click", () => {
+        applyTemplate(state.liturgicalMode);
+      });
+
+      document.getElementById("btn-tidy").addEventListener("click", () => {
+        // Wyrównaj: przyciąga elementy do siatki i prostuje je do 90°, nie zmieniając ich układu
+        const quarter = Math.PI / 2;
+        for (const it of state.items) {
+          if (it.mountedOnId) continue;
+          it.x = Math.round(it.x / 0.05) * 0.05;
+          it.z = Math.round(it.z / 0.05) * 0.05;
+          it.angle = ((Math.round(it.angle / quarter) * quarter) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        }
+        updateAllVisuals();
+      });
+
+      document.querySelectorAll("[data-add]").forEach((btn) => {
+        btn.addEventListener("click", () => addFromKredens(btn.getAttribute("data-add")));
+      });
+
+      document.getElementById("btn-rotate").addEventListener("click", () => {
+        const item = state.items.find((i) => i.id === state.selectedId);
+        if (item && !item.mountedOnId) {
+          item.angle = (item.angle + Math.PI / 2) % (Math.PI * 2);
+          updateAllVisuals();
+        }
+      });
+
+      document.getElementById("btn-cover-chalice").addEventListener("click", () => {
+        const item = state.items.find((i) => i.id === state.selectedId);
+        if (!item || (item.type !== "purificator" && item.type !== "pall")) return;
+        const chalices = state.items.filter(
+          (c) => c.type === "chalice_main" || c.type === "chalice_extra"
+        );
+        if (chalices.length === 0) return;
+
+        // Wybierz najbliższy kielich
+        let best = chalices[0];
+        let bestD = Infinity;
+        for (const ch of chalices) {
+          const d = Math.hypot(item.x - ch.x, item.z - ch.z);
+          if (d < bestD) {
+            bestD = d;
+            best = ch;
+          }
+        }
+        item.mountedOnId = best.id;
+        item.angle = 0;
+        updateAllVisuals();
+      });
+
+      document.getElementById("btn-uncover").addEventListener("click", () => {
+        const item = state.items.find((i) => i.id === state.selectedId);
+        if (!item) return;
+        if (item.mountedOnId) {
+          item.mountedOnId = null;
+          item.x = Math.min(TABLE_HALF_W - 0.35, item.x + 0.45);
+          updateAllVisuals();
+        } else if (item.type === "chalice_main" || item.type === "chalice_extra") {
+          state.items
+            .filter((i) => i.mountedOnId === item.id)
+            .forEach((m, idx) => {
+              m.mountedOnId = null;
+              m.x = Math.min(TABLE_HALF_W - 0.35, item.x + 0.45 + idx * 0.35);
+            });
+          updateAllVisuals();
+        }
+      });
+
+      document.getElementById("btn-delete").addEventListener("click", () => {
+        if (!state.selectedId) return;
+        const idx = state.items.findIndex((i) => i.id === state.selectedId);
+        if (idx >= 0) {
+          const removedId = state.items[idx].id;
+          state.items.forEach((it) => {
+            if (it.mountedOnId === removedId) it.mountedOnId = null;
+          });
+          scene.remove(state.items[idx].mesh);
+          state.items.splice(idx, 1);
+          state.selectedId = null;
+          updateAllVisuals();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "r" || e.key === "R") {
+          const item = state.items.find((i) => i.id === state.selectedId);
+          if (item && !item.mountedOnId) {
+            item.angle = (item.angle + Math.PI / 2) % (Math.PI * 2);
+            updateAllVisuals();
+          }
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+          if (state.selectedId) {
+            document.getElementById("btn-delete").click();
+          }
+        }
+      });
+
+      function resizeRenderer() {
+        const w = Math.max(300, container.clientWidth);
+        const h = Math.max(240, container.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+      window.addEventListener("resize", resizeRenderer);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        resizeRenderer();
+        setCameraMode("perspective");
+        setLiturgicalMode("single");
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
