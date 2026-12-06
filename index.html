@@ -70,7 +70,7 @@ svg{border-radius:14px}
 .sr{flex:1;min-width:0}.sdr{display:flex;gap:4px;margin-bottom:6px}
 .sd{flex:1;text-align:center;font-size:10px;color:var(--mut)}.sd i{display:block;font-style:normal;font-size:15px;height:20px;line-height:20px;opacity:.35}.sd.on i{opacity:1}.sd.td{color:var(--acc);font-weight:700}
 .sm{font-size:13px;color:var(--fg)}.sb{font-size:12px;color:var(--mut)}
-</style></head><body><main id="app"></main>
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6e1c2a"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LSO MBR"><script src="push-config.js"></script></head><body><main id="app"></main>
 <script>
 /* ================= JAK EDYTOWAĆ TĘ STRONĘ =================
    Cały kod jest w tym jednym pliku. Otwórz go w dowolnym edytorze tekstu (Notatnik, VS Code) i w przeglądarce.
@@ -724,7 +724,7 @@ clearInterval(acT);acT=setInterval(()=>{if(!document.getElementById('apend'))cle
 function acWelcome(){const d=acOv('<div style="text-align:center;color:#fff;font-size:20px">Cześć, '+esc(ME.name)+'!</div><div style="text-align:center;color:var(--mut);margin:4px 0 16px">'+PROF.r+'</div><button id="stg">Wejdź</button><button id="aout" style="'+acLk+'">To nie ja: wyloguj</button>');
 d.querySelector('#aout').onclick=acLogout;d.querySelector('#stg').onclick=async()=>{d.remove();await acAfter()}}
 function acGate(){if(!ME)acAuth(false);else if(ME.status!=='approved')acPend();else acWelcome()}
-async function acAfter(){try{const r=await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save()}else acPush()}catch(e){}tab='d';draw()}
+async function acAfter(){try{const r=await sbr('GET','progress?user_id=eq.'+ME.id+'&select=data');if(r&&r[0]&&r[0].data&&r[0].data.s){S=r[0].data.s;K=r[0].data.k||K;save()}else acPush()}catch(e){}tab=window.pwTab||'d';window.pwTab=null;draw()}
 async function acPush(){try{if(ME&&ME.status==='approved')await sbr('POST','progress?on_conflict=user_id',{user_id:ME.id,data:{s:S,k:K}},{Prefer:'resolution=merge-duplicates,return=minimal'})}catch(e){}}
 {let t=null;const _s3=save;save=function(){_s3();clearTimeout(t);t=setTimeout(acPush,1500)}}
 function acLogout(){SES=null;ME=null;PROF=null;ADM=null;try{localStorage.removeItem('mn_ses');localStorage.removeItem('mn_prog')}catch(e){}S={};K={l:'',n:0,b:0};tab='d';clearInterval(acT);acAuth(false);draw()}
@@ -760,12 +760,12 @@ function lsoHtml(){if(!ME||ME.status!=='approved')return '';lsoEnsure();
 const h='<h2 style="font:700 20px Georgia,serif;margin:6px 0 8px">Ogłoszenia LSO</h2>';if(LSO===null)return h+'<p class="note">Wczytuję…</p>';
 return h+(LSO.length?LSO.map(x=>'<div class="card" style="min-height:0;text-align:left;border-left:4px solid #e8b84a"><b>'+esc(x.title)+'</b><div class="note" style="margin:2px 0 6px;text-align:left">'+new Date(x.created_at).toLocaleString('pl-PL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'</div><div style="text-align:left">'+esc(x.body).replace(/\n/g,'<br>')+'</div></div>').join(''):'<p class="note">Na razie brak ogłoszeń LSO.</p>')}
 function lsoForm(){lsoEnsure();const f='width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff;font:inherit;margin-bottom:8px';
-return '<h2 style="font:700 18px Georgia,serif;margin:6px 0">Ogłoszenia LSO</h2><div class="card" style="min-height:0;text-align:left"><input id="lt" maxlength="120" placeholder="Tytuł (np. Zbiórka w sobotę)" style="'+f+'"><textarea id="lb" rows="4" maxlength="5000" placeholder="Treść (godzina, miejsce, kto ma przyjść)" style="'+f+'"></textarea><button class="btn go" id="lsoadd" style="text-align:center">Dodaj ogłoszenie</button></div>'
+return '<h2 style="font:700 18px Georgia,serif;margin:6px 0">Ogłoszenia LSO</h2><div class="card" style="min-height:0;text-align:left"><input id="lt" maxlength="120" placeholder="Tytuł (np. Zbiórka w sobotę)" style="'+f+'"><textarea id="lb" rows="4" maxlength="5000" placeholder="Treść (godzina, miejsce, kto ma przyjść)" style="'+f+'"></textarea><label style="display:block;margin:0 0 8px;font-size:14px"><input type="checkbox" id="lsonp" checked> Wyślij powiadomienie</label><button class="btn go" id="lsoadd" style="text-align:center">Dodaj ogłoszenie</button></div>'
 +(LSO||[]).map(x=>'<div class="card" style="min-height:0;text-align:left"><b>'+esc(x.title)+'</b><div class="note" style="margin:2px 0;text-align:left">'+new Date(x.created_at).toLocaleDateString('pl-PL')+'</div><button class="btn" data-lp="'+x.id+'" style="text-align:center">Usuń</button></div>').join('')}
 async function lsoAct(f){try{await f()}catch(e){alert(e.message)}LSO=null;lsoT=0;lsoBusy=false;draw()}
 {const _ah=admHtml;admHtml=function(){return lsoForm()+_ah()}}
 {const _aw=admWire;admWire=function(){_aw();const a=document.getElementById('app'),b=a.querySelector('#lsoadd');
-if(b)b.onclick=()=>{const t=a.querySelector('#lt').value.trim(),x=a.querySelector('#lb').value.trim();if(!t)return alert('Wpisz tytuł ogłoszenia.');lsoAct(()=>sbr('POST','lso_posts',{title:t,body:x}))};
+if(b)b.onclick=()=>{const t=a.querySelector('#lt').value.trim(),x=a.querySelector('#lb').value.trim();if(!t)return alert('Wpisz tytuł ogłoszenia.');lsoAct(async()=>{await sbr('POST','lso_posts',{title:t,body:x});if(a.querySelector('#lsonp').checked)notifyPush(t,x.slice(0,100)||'Nowe ogłoszenie LSO','./?tab=a')})};
 a.querySelectorAll('[data-lp]').forEach(d=>d.onclick=()=>{if(confirm('Usunąć to ogłoszenie?'))lsoAct(()=>sbr('DELETE','lso_posts?id=eq.'+d.dataset.lp))})}}
 </script>
 <script>
@@ -805,5 +805,31 @@ if(tab==='f'){const fc=document.getElementById('fc');if(fc){const n=Math.min((S[
 {const _d9=draw;draw=function(){_d9();if(tab!=='o'||document.getElementById('sim3d'))return;
 const h=document.querySelector('.hero')||document.querySelector('nav');if(!h)return;
 h.insertAdjacentHTML('afterend','<a id="sim3d" class="btn go" href="oltarz3d.html" style="display:block;text-align:center;text-decoration:none;margin:0 0 10px">🕯️ Symulator rozkładania ołtarza 3D</a>')}}
+</script>
+<script>
+/* PWA I POWIADOMIENIA: instalacja jak aplikacja, dzwonek 🔔 (zapis urządzenia), wysyłka przez funkcję send-push */
+const pwSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+{const q=new URLSearchParams(location.search).get('tab');if(q&&/^[a-z]$/.test(q)){window.pwTab=q;tab=q}}
+const pwB64=s=>{const b=(s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(b),c=>c.charCodeAt(0))};
+async function notifyPush(title,body,url){try{await acRefresh();const r=await fetch(SBU+'/functions/v1/send-push',{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json'},body:JSON.stringify({title,body,url:url||'./?tab=a'})});return await r.json()}catch(e){return{error:e.message}}}
+document.body.insertAdjacentHTML('beforeend','<button id="pwbell" hidden aria-label="Powiadomienia" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:106px;z-index:70;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 85%,transparent);color:var(--fg);font-size:18px;cursor:pointer">🔕</button>');
+async function pwRefresh(){const b=document.getElementById('pwbell');if(!b)return;const show=!!(ME&&ME.status==='approved');b.hidden=!show;if(!show)return;let on=false;
+try{if(pwSupported){const r=await navigator.serviceWorker.getRegistration();on=!!(r&&await r.pushManager.getSubscription())&&Notification.permission==='granted'}}catch(e){}b.textContent=on?'🔔':'🔕'}
+async function pwToggle(){if(!pwSupported)return alert('Ta przeglądarka nie obsługuje powiadomień. Na iPhonie dodaj najpierw aplikację do ekranu głównego (Udostępnij → Do ekranu początkowego) i otwórz ją z ikony.');
+if(!window.PUSH_PUB)return alert('Powiadomienia nie są jeszcze skonfigurowane (brak klucza w pliku push-config.js).');
+try{const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+if(sub){await sbr('DELETE','push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint));await sub.unsubscribe();acToast('Powiadomienia wyłączone')}
+else{if(await Notification.requestPermission()!=='granted')return alert('Zezwól na powiadomienia w ustawieniach przeglądarki dla tej strony.');
+sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pwB64(window.PUSH_PUB)});const j=sub.toJSON();
+await sbr('POST','push_subs?on_conflict=endpoint',{endpoint:j.endpoint,user_id:ME.id,p256dh:j.keys.p256dh,auth:j.keys.auth},{Prefer:'resolution=merge-duplicates,return=minimal'});acToast('Powiadomienia włączone')}}
+catch(e){alert('Nie udało się: '+e.message)}pwRefresh()}
+document.getElementById('pwbell').onclick=pwToggle;
+let pwDef=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwDef=e;if(matchMedia('(display-mode: standalone)').matches)return;
+document.body.insertAdjacentHTML('beforeend','<button id="pwinst" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:55;padding:12px 18px;border-radius:24px;border:0;background:#e8b84a;color:#1b1306;font:700 15px Georgia,serif;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:pointer">⬇️ Zainstaluj aplikację</button>');
+const b=document.getElementById('pwinst');b.onclick=async()=>{pwDef.prompt();await pwDef.userChoice;b.remove()};setTimeout(()=>b.remove(),15000)});
+{const _d10=draw;draw=function(){_d10();pwRefresh()}}
+{const _ah2=admHtml;admHtml=function(){return '<button class="btn" id="pushtest" style="text-align:center;margin:0 0 10px">🔔 Wyślij testowe powiadomienie</button>'+_ah2()}}
+{const _aw2=admWire;admWire=function(){_aw2();const b=document.getElementById('pushtest');if(b)b.onclick=async()=>{const r=await notifyPush('Test LSO','Powiadomienia działają!','./?tab=a');acToast(r&&r.sent!=null?'Wysłano do '+r.sent+' urządzeń':'Błąd: '+((r&&r.error)||'brak odpowiedzi'))}}}
 </script>
 </body></html>

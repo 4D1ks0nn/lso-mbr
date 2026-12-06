@@ -95,6 +95,14 @@ def intentions():
     if key.startswith("eyJ"): h["Authorization"] = "Bearer " + key
     urllib.request.urlopen(urllib.request.Request(SB_URL + "/rest/v1/intentions?on_conflict=id", data=json.dumps(rows).encode(), headers=h, method="POST"), timeout=30)
 
+def notify(title, body):
+    """Wysyła powiadomienie do członków (przez funkcję w Supabase). Bez sekretu PUSH_SECRET nic nie robi."""
+    if os.environ.get("DRY"): print("POWIADOMIENIE:", title, "|", body); return
+    secret = os.environ.get("PUSH_SECRET", "").strip()
+    if not secret: return
+    h = {"Content-Type": "application/json", "x-push-secret": secret}
+    urllib.request.urlopen(urllib.request.Request(SB_URL + "/functions/v1/send-push", data=json.dumps({"title": title, "body": body, "url": "./?tab=a"}).encode(), headers=h, method="POST"), timeout=30)
+
 def save(name, data):
     open(name, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
 
@@ -106,7 +114,15 @@ def main():
     for name, f, to_file in jobs:
         try:
             d = f()
-            if to_file: save(name, d)
+            if to_file:
+                prev = None
+                if name == "ogloszenia.json" and os.path.exists(name):
+                    try: prev = json.load(open(name, encoding="utf-8"))
+                    except Exception: prev = None
+                save(name, d)
+                if prev and d and d[0]["url"] != prev[0]["url"]:
+                    try: notify("Nowe ogłoszenia parafialne", d[0]["title"])
+                    except Exception as e: print("BŁĄD powiadomienia -", e)
             ok += 1; print("OK", name)
         except Exception as e: print("BŁĄD", name, "-", e)
     if not ok: sys.exit("Nic nie udało się pobrać.")
